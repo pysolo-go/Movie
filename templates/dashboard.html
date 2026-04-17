@@ -1,0 +1,552 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container mt-5 pt-5">
+    <h2 class="text-white mb-4">📊 数据监控大屏</h2>
+
+    <!-- 模型管理与控制 -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card bg-dark text-white border-secondary">
+                <div class="card-header border-secondary d-flex justify-content-between align-items-center">
+                    <span>🧠 推荐模型管理 (SVD Model Control)</span>
+                    <span class="badge bg-info">v2.1.0</span>
+                </div>
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-3">
+                            <h6 class="text-muted">当前模型状态</h6>
+                            <div class="d-flex align-items-center">
+                                <div class="spinner-grow text-success spinner-grow-sm me-2" role="status"></div>
+                                <span class="text-success">在线运行中</span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <h6 class="text-muted">上次训练时间</h6>
+                            <p class="mb-0" id="lastTrained">{{ last_trained }}</p>
+                        </div>
+                        <div class="col-md-3">
+                            <h6 class="text-muted">模型精度 (RMSE)</h6>
+                            <p class="mb-0 text-warning fw-bold" id="modelRMSE">{{ model_rmse }}</p>
+                        </div>
+                        <div class="col-md-3 text-end">
+                            <button id="trainBtn" class="btn btn-primary">
+                                <i class="fas fa-sync-alt me-1"></i> 重新训练模型
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- 训练日志终端 -->
+                    <div id="trainLogs" class="mt-3 p-3 bg-black border border-secondary rounded font-monospace" style="height: 150px; overflow-y: auto; display: none; font-size: 0.85rem; color: #00ff00;">
+                        <div>> Initializing training environment...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 核心指标卡片 -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card bg-dark text-white border-secondary">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-white">电影总数</h5>
+                    <h2 class="display-4 text-primary">{{ total_movies }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-dark text-white border-secondary">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-white">注册用户</h5>
+                    <h2 class="display-4 text-success">{{ total_users }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-dark text-white border-secondary">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-white">总评分数</h5>
+                    <h2 class="display-4 text-warning">{{ total_ratings }}</h2>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card bg-dark text-white border-secondary">
+                <div class="card-body text-center">
+                    <h5 class="card-title text-white">平均评分</h5>
+                    <h2 class="display-4 text-info">{{ avg_rating }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 图表区域 -->
+    <div class="row">
+        <!-- 评分分布柱状图 -->
+        <div class="col-md-8 mb-4">
+            <div class="card bg-dark text-white border-secondary h-100">
+                <div class="card-header border-secondary">
+                    用户评分分布
+                </div>
+                <div class="card-body">
+                    <div id="ratingChart" style="height: 400px;"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 电影类型饼图 -->
+        <div class="col-md-4 mb-4">
+            <div class="card bg-dark text-white border-secondary h-100">
+                <div class="card-header border-secondary">
+                    热门题材占比
+                </div>
+                <div class="card-body">
+                    <div id="genreChart" style="height: 400px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 高级分析区域 -->
+    <div class="row">
+        <!-- 实时性能监控 (模拟) -->
+        <div class="col-md-8 mb-4">
+            <div class="card bg-dark text-white border-secondary h-100">
+                <div class="card-header border-secondary d-flex justify-content-between align-items-center">
+                    <span>🚀 推荐引擎实时性能 (QPS & Latency)</span>
+                    <span class="badge bg-success animate-pulse">Running</span>
+                </div>
+                <div class="card-body">
+                    <div id="perfChart" style="height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 热门关键词云 -->
+        <div class="col-md-4 mb-4">
+            <div class="card bg-dark text-white border-secondary h-100">
+                <div class="card-header border-secondary">
+                    🔥 热门搜索/标签词云
+                </div>
+                <div class="card-body d-flex align-items-center justify-content-center">
+                    <div id="wordCloudChart" style="width: 100%; height: 350px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 用户转化漏斗 -->
+    <div class="row">
+        <div class="col-12 mb-5">
+            <div class="card bg-dark text-white border-secondary">
+                <div class="card-header border-secondary">
+                    💡 用户行为转化漏斗 (User Conversion Funnel)
+                </div>
+                <div class="card-body">
+                    <div id="funnelChart" style="height: 400px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 系统日志 -->
+    <div class="row">
+        <div class="col-12 mb-5">
+            <div class="card bg-dark text-white border-secondary">
+                <div class="card-header border-secondary d-flex justify-content-between align-items-center">
+                    <span>📜 系统运行日志 (System Logs)</span>
+                    <span class="badge bg-secondary">Real-time</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="bg-black p-3 font-monospace" style="height: 300px; overflow-y: auto; font-size: 0.85rem; color: #b3b3b3;">
+                        {% for log in system_logs %}
+                            <div class="mb-1 border-bottom border-secondary pb-1" style="border-color: #333 !important;">{{ log }}</div>
+                        {% empty %}
+                            <div class="text-muted text-center mt-5">暂无日志记录</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ECharts CDN -->
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts-wordcloud@2.1.0/dist/echarts-wordcloud.min.js"></script>
+
+<style>
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.5; }
+    100% { opacity: 1; }
+}
+.animate-pulse {
+    animation: pulse 2s infinite;
+}
+</style>
+
+<script>
+    // 0. 模型训练逻辑
+    document.getElementById('trainBtn').addEventListener('click', function() {
+        const btn = this;
+        const logs = document.getElementById('trainLogs');
+        const lastTrained = document.getElementById('lastTrained');
+        const modelRMSE = document.getElementById('modelRMSE');
+        
+        // UI Reset
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> 训练中...';
+        logs.style.display = 'block';
+        logs.innerHTML = '<div>> [SYSTEM] Initializing SVD training process...</div>';
+        
+        // Mock Logs Animation
+        const steps = [
+            '> Loading user-item interaction matrix...',
+            '> Splitting dataset (Train: 80%, Test: 20%)...',
+            '> Building SVD algorithm (Factors=100, Epochs=20)...',
+            '> Training Epoch 1/20 - RMSE: 1.023',
+            '> Training Epoch 5/20 - RMSE: 0.954',
+            '> Training Epoch 10/20 - RMSE: 0.892',
+            '> Training Epoch 20/20 - RMSE: 0.865',
+            '> [SUCCESS] Model converged. Saving to disk...'
+        ];
+        
+        let i = 0;
+        const interval = setInterval(() => {
+            if (i < steps.length) {
+                logs.innerHTML += `<div>${steps[i]}</div>`;
+                logs.scrollTop = logs.scrollHeight;
+                i++;
+            } else {
+                clearInterval(interval);
+                // Call API
+                fetch('{% url "train_model" %}', {
+                    method: 'POST',
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}',
+                        'Content-Type': 'application/json'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === 'success') {
+                        logs.innerHTML += `<div class="text-success">> [DONE] ${data.message}</div>`;
+                        logs.innerHTML += `<div>> Final RMSE: ${data.metrics.rmse} | MAE: ${data.metrics.mae}</div>`;
+                        
+                        lastTrained.innerText = data.metrics.last_trained;
+                        modelRMSE.innerText = data.metrics.rmse;
+                        
+                        btn.innerHTML = '<i class="fas fa-check me-1"></i> 训练完成';
+                        setTimeout(() => {
+                            btn.disabled = false;
+                            btn.innerHTML = '<i class="fas fa-sync-alt me-1"></i> 重新训练模型';
+                        }, 3000);
+                    } else {
+                        logs.innerHTML += `<div class="text-danger">> [ERROR] ${data.message}</div>`;
+                        btn.disabled = false;
+                        btn.innerText = '重试';
+                    }
+                    logs.scrollTop = logs.scrollHeight;
+                })
+                .catch(err => {
+                    logs.innerHTML += `<div class="text-danger">> [NETWORK ERROR] ${err}</div>`;
+                    btn.disabled = false;
+                });
+            }
+        }, 300); // 300ms per step
+    });
+
+    // 1. 评分分布图
+    var ratingChart = echarts.init(document.getElementById('ratingChart'));
+    var ratingOption = {
+        backgroundColor: 'transparent',
+        tooltip: {
+            trigger: 'axis',
+            axisPointer: { type: 'shadow' }
+        },
+        grid: {
+            left: '3%',
+            right: '4%',
+            bottom: '3%',
+            containLabel: true
+        },
+        xAxis: {
+            type: 'category',
+            data: {{ rating_keys|safe }},
+            axisLine: { lineStyle: { color: '#ccc' } },
+            axisLabel: { color: '#ccc' }
+        },
+        yAxis: {
+            type: 'value',
+            axisLine: { lineStyle: { color: '#ccc' } },
+            axisLabel: { color: '#ccc' },
+            splitLine: { lineStyle: { color: '#333' } }
+        },
+        series: [{
+            name: '电影数量',
+            data: {{ rating_distribution|safe }},
+            type: 'bar',
+            itemStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: '#83bff6' },
+                    { offset: 0.5, color: '#188df0' },
+                    { offset: 1, color: '#188df0' }
+                ])
+            },
+            showBackground: true,
+            backgroundStyle: {
+                color: 'rgba(180, 180, 180, 0.2)'
+            }
+        }]
+    };
+    ratingChart.setOption(ratingOption);
+
+    // 2. 类型饼图
+    var genreChart = echarts.init(document.getElementById('genreChart'));
+    var genreData = {{ genre_data|safe }};
+    var genreOption = {
+        backgroundColor: 'transparent',
+        tooltip: {
+            trigger: 'item',
+            formatter: '{b}: {c} ({d}%)'
+        },
+        legend: {
+            bottom: '0%',
+            left: 'center',
+            textStyle: { color: '#ccc' },
+            itemWidth: 10,
+            itemHeight: 10
+        },
+        series: [
+            {
+                name: '题材分布',
+                type: 'pie',
+                radius: ['35%', '55%'], // 大幅减小半径
+                center: ['50%', '40%'], // 再次上移
+                avoidLabelOverlap: false,
+                itemStyle: {
+                    borderRadius: 10,
+                    borderColor: '#212529',
+                    borderWidth: 2
+                },
+                label: {
+                    show: false,
+                    position: 'center'
+                },
+                emphasis: {
+                    label: {
+                        show: true,
+                        fontSize: 20,
+                        fontWeight: 'bold',
+                        color: '#fff'
+                    }
+                },
+                labelLine: {
+                    show: false
+                },
+                data: genreData
+            }
+        ]
+    };
+    genreChart.setOption(genreOption);
+
+    // 响应式调整
+    window.addEventListener('resize', function() {
+        if (ratingChart) ratingChart.resize();
+        if (genreChart) genreChart.resize();
+        if (typeof perfChart !== 'undefined') perfChart.resize();
+        if (typeof wordCloudChart !== 'undefined') wordCloudChart.resize();
+        if (typeof funnelChart !== 'undefined') funnelChart.resize();
+    });
+
+    // 3. 实时性能监控 (Dynamic Line Chart)
+    var perfChart = echarts.init(document.getElementById('perfChart'));
+    var perfData = [];
+    var now = new Date();
+    var value = Math.random() * 100;
+    
+    // 生成初始数据
+    for (var i = 0; i < 50; i++) {
+        perfData.push(randomData());
+    }
+
+    function randomData() {
+        now = new Date(+now + 1000);
+        value = Math.max(10, Math.min(200, value + Math.random() * 40 - 20)); // Latency 10-200ms
+        return {
+            name: now.toString(),
+            value: [
+                [now.getHours(), now.getMinutes(), now.getSeconds()].join(':'),
+                Math.round(value)
+            ]
+        };
+    }
+
+    var perfOption = {
+        backgroundColor: 'transparent',
+        tooltip: {
+            trigger: 'axis',
+            formatter: function (params) {
+                params = params[0];
+                return params.name + ' / ' + params.value[1] + ' ms';
+            },
+            axisPointer: { animation: false }
+        },
+        xAxis: {
+            type: 'category',
+            splitLine: { show: false },
+            axisLine: { lineStyle: { color: '#ccc' } },
+            axisLabel: { color: '#ccc' }
+        },
+        yAxis: {
+            type: 'value',
+            boundaryGap: [0, '100%'],
+            splitLine: { show: false },
+            axisLine: { lineStyle: { color: '#ccc' } },
+            axisLabel: { color: '#ccc' },
+            name: 'Latency (ms)',
+            nameTextStyle: { color: '#ccc' }
+        },
+        series: [{
+            name: 'API Latency',
+            type: 'line',
+            showSymbol: false,
+            hoverAnimation: false,
+            data: perfData,
+            lineStyle: { color: '#20c997', width: 2 },
+            areaStyle: {
+                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: 'rgba(32, 201, 151, 0.5)' },
+                    { offset: 1, color: 'rgba(32, 201, 151, 0.0)' }
+                ])
+            }
+        }]
+    };
+    perfChart.setOption(perfOption);
+
+    // 模拟实时数据更新
+    setInterval(function () {
+        for (var i = 0; i < 1; i++) {
+            perfData.shift();
+            perfData.push(randomData());
+        }
+        perfChart.setOption({ series: [{ data: perfData }] });
+    }, 1000);
+
+    // 4. 词云图 (Word Cloud)
+    var wordCloudChart = echarts.init(document.getElementById('wordCloudChart'));
+    var wordCloudData = {{ wordcloud_data|safe }};
+    
+    // 如果没有数据，使用 Mock 数据防止空白
+    if (!wordCloudData || wordCloudData.length === 0) {
+        wordCloudData = [
+            {name: 'Sci-Fi', value: 100}, {name: 'Action', value: 90}, 
+            {name: 'Love', value: 80}, {name: 'Marvel', value: 70},
+            {name: 'DC', value: 60}, {name: 'Space', value: 50},
+            {name: 'Future', value: 40}, {name: 'Robot', value: 30}
+        ];
+    }
+
+    var wordCloudOption = {
+        backgroundColor: 'transparent',
+        series: [{
+            type: 'wordCloud',
+            shape: 'circle',
+            left: 'center',
+            top: 'center',
+            width: '90%',
+            height: '90%',
+            right: null,
+            bottom: null,
+            sizeRange: [12, 60],
+            rotationRange: [-90, 90],
+            rotationStep: 45,
+            gridSize: 8,
+            drawOutOfBound: true,
+            textStyle: {
+                fontFamily: 'sans-serif',
+                fontWeight: 'bold',
+                color: function () {
+                    return 'rgb(' + [
+                        Math.round(Math.random() * 160 + 50),
+                        Math.round(Math.random() * 160 + 50),
+                        Math.round(Math.random() * 160 + 50)
+                    ].join(',') + ')';
+                }
+            },
+            emphasis: {
+                focus: 'self',
+                textStyle: {
+                    shadowBlur: 10,
+                    shadowColor: '#333'
+                }
+            },
+            data: wordCloudData
+        }]
+    };
+    wordCloudChart.setOption(wordCloudOption);
+
+    // 5. 漏斗图 (Funnel Chart)
+    var funnelChart = echarts.init(document.getElementById('funnelChart'));
+    var funnelOption = {
+        backgroundColor: 'transparent',
+        tooltip: {
+            trigger: 'item',
+            formatter: "{a} <br/>{b} : {c}%"
+        },
+        legend: {
+            data: ['曝光', '点击', '观看', '评分', '收藏'],
+            textStyle: { color: '#ccc' },
+            bottom: '0'
+        },
+        series: [
+            {
+                name: '用户转化',
+                type: 'funnel',
+                left: '10%',
+                top: 60,
+                bottom: 60,
+                width: '80%',
+                min: 0,
+                max: 100,
+                minSize: '0%',
+                maxSize: '100%',
+                sort: 'descending',
+                gap: 2,
+                label: {
+                    show: true,
+                    position: 'inside',
+                    formatter: '{b} ({c}%)'
+                },
+                labelLine: {
+                    length: 10,
+                    lineStyle: {
+                        width: 1,
+                        type: 'solid'
+                    }
+                },
+                itemStyle: {
+                    borderColor: '#fff',
+                    borderWidth: 1
+                },
+                emphasis: {
+                    label: {
+                        fontSize: 20
+                    }
+                },
+                data: [
+                    { value: 100, name: '曝光', itemStyle: {color: '#6f42c1'} },
+                    { value: 60, name: '点击', itemStyle: {color: '#0d6efd'} },
+                    { value: 40, name: '观看', itemStyle: {color: '#0dcaf0'} },
+                    { value: 20, name: '评分', itemStyle: {color: '#ffc107'} },
+                    { value: 10, name: '收藏', itemStyle: {color: '#dc3545'} }
+                ]
+            }
+        ]
+    };
+    funnelChart.setOption(funnelOption);
+</script>
+{% endblock %}

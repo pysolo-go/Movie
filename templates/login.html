@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}登录 - MovieRec{% endblock %}
+
+{% block content %}
+<div class="container d-flex align-items-center justify-content-center" style="min-height: 80vh;">
+    <div class="card bg-dark text-white shadow-lg border-0" style="width: 100%; max-width: 450px; background-color: rgba(0,0,0,0.75) !important;">
+        <div class="card-body p-5">
+            <h2 class="fw-bold mb-4">登录</h2>
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <input type="text" name="username" class="form-control bg-dark border-secondary text-white py-3" placeholder="用户名" required>
+                </div>
+                <div class="mb-4">
+                    <input type="password" name="password" class="form-control bg-dark border-secondary text-white py-3" placeholder="密码" required>
+                </div>
+                <button type="submit" class="btn btn-primary-custom w-100 py-3 rounded mb-3">登录</button>
+                
+                <div class="d-flex justify-content-between text-secondary small">
+                    <div class="form-check">
+                        <input class="form-check-input bg-secondary border-0" type="checkbox" id="rememberMe">
+                        <label class="form-check-label" for="rememberMe">记住我</label>
+                    </div>
+                    <a href="#" class="text-decoration-none text-secondary">需要帮助?</a>
+                </div>
+            </form>
+            
+            <div class="mt-5 text-secondary">
+                还没有账号? <a href="{% url 'register' %}" class="text-white text-decoration-none fw-bold">立即注册</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

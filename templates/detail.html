@@ -1,0 +1,663 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ movie.title }} - MovieRec{% endblock %}
+
+{% block content %}
+<style>
+/* Custom Range Styling */
+.custom-range {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 10px;
+    background: transparent;
+    border-radius: 5px;
+    outline: none;
+    margin: 0;
+    padding: 0;
+    cursor: pointer;
+    position: relative;
+    z-index: 10;
+}
+
+/* Track */
+.custom-range::-webkit-slider-runnable-track {
+    width: 100%;
+    height: 10px;
+    cursor: pointer;
+    background: transparent;
+    border-radius: 5px;
+}
+
+/* Thumb */
+.custom-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    height: 24px;
+    width: 24px;
+    border-radius: 50%;
+    background: #0d6efd;
+    cursor: pointer;
+    margin-top: -7px;
+    box-shadow: 0 0 5px rgba(0,0,0,0.2);
+    border: 2px solid #fff;
+    position: relative;
+    z-index: 20;
+}
+
+/* Firefox Support */
+.custom-range::-moz-range-track {
+    width: 100%;
+    height: 10px;
+    cursor: pointer;
+    background: #e9ecef;
+    border-radius: 5px;
+}
+
+.custom-range::-moz-range-thumb {
+    height: 24px;
+    width: 24px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #0d6efd;
+    cursor: pointer;
+    box-shadow: 0 0 5px rgba(0,0,0,0.2);
+}
+
+.mood-btn {
+    transition: all 0.2s;
+    border-radius: 10px !important;
+}
+.mood-btn:hover {
+    background-color: #f8f9fa;
+    transform: translateY(-2px);
+}
+.btn-check:checked + .mood-btn {
+    background-color: #e7f1ff;
+    border: 2px solid #0d6efd !important;
+    color: #0d6efd !important;
+}
+
+.movie-backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 70vh;
+    background-size: cover;
+    background-position: center top;
+    z-index: 0;
+    filter: brightness(0.6);
+    mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+    -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+}
+
+.movie-detail-container {
+    position: relative;
+    z-index: 2;
+    padding-top: 150px;
+}
+
+.poster-wrapper img {
+    transition: transform 0.3s;
+}
+
+.poster-wrapper:hover img {
+    transform: scale(1.02);
+}
+
+.movie-title {
+    color: #ffffff;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+}
+
+.text-muted {
+    color: #adb5bd !important;
+}
+</style>
+
+<!-- Rating Modal -->
+<div class="modal fade" id="ratingModal" tabindex="-1" aria-labelledby="ratingModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content bg-white text-dark">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title fw-bold" id="ratingModalLabel">评分</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-1">
+                <div class="d-flex justify-content-between align-items-center mb-4">
+                    <span class="fs-5">你认为怎么样?</span>
+                    <span class="badge bg-secondary">用户评分 {{ movie.avg_rating|floatformat:1 }}%</span>
+                </div>
+                
+                <div class="text-center mt-3">
+                    <span class="display-4 fw-bold text-primary" id="scoreValue">50</span><span class="fs-4 text-muted">%</span>
+                </div>
+
+                <!-- Range Slider -->
+                <div class="mb-5 px-2 position-relative pt-4">
+                    <!-- Initial value will be set by JS if user has rated -->
+                    <input type="range" class="form-range custom-range" min="0" max="100" step="10" id="scoreRange" value="50">
+                    <div class="d-flex justify-content-between text-muted small mt-2">
+                        <span>0</span>
+                        <span>10</span>
+                        <span>20</span>
+                        <span>30</span>
+                        <span>40</span>
+                        <span>50</span>
+                        <span>60</span>
+                        <span>70</span>
+                        <span>80</span>
+                        <span>90</span>
+                        <span>100</span>
+                    </div>
+                </div>
+                
+                <h5 class="fw-bold mb-3">心情</h5>
+                <p class="text-muted mb-3">让你感觉如何?</p>
+                
+                <div class="row g-3 text-center mb-4">
+                    <div class="col-4">
+                        <input type="radio" class="btn-check" name="mood" id="mood-happy" value="happy" autocomplete="off">
+                        <label class="btn btn-outline-light text-dark border-0 p-2 w-100 mood-btn" for="mood-happy">
+                            <span class="fs-1 d-block mb-1">😄</span>
+                            <span class="small">开心</span>
+                        </label>
+                    </div>
+                    <div class="col-4">
+                        <input type="radio" class="btn-check" name="mood" id="mood-excited" value="excited" autocomplete="off">
+                        <label class="btn btn-outline-light text-dark border-0 p-2 w-100 mood-btn" for="mood-excited">
+                            <span class="fs-1 d-block mb-1">🤩</span>
+                            <span class="small">兴奋</span>
+                        </label>
+                    </div>
+                    <div class="col-4">
+                        <input type="radio" class="btn-check" name="mood" id="mood-sad" value="sad" autocomplete="off">
+                        <label class="btn btn-outline-light text-dark border-0 p-2 w-100 mood-btn" for="mood-sad">
+                            <span class="fs-1 d-block mb-1">😢</span>
+                            <span class="small">悲伤</span>
+                        </label>
+                    </div>
+                    <div class="col-4">
+                        <input type="radio" class="btn-check" name="mood" id="mood-scared" value="scared" autocomplete="off">
+                        <label class="btn btn-outline-light text-dark border-0 p-2 w-100 mood-btn" for="mood-scared">
+                            <span class="fs-1 d-block mb-1">😱</span>
+                            <span class="small">恐惧</span>
+                        </label>
+                    </div>
+                    <div class="col-4">
+                        <input type="radio" class="btn-check" name="mood" id="mood-thinking" value="thinking" autocomplete="off">
+                        <label class="btn btn-outline-light text-dark border-0 p-2 w-100 mood-btn" for="mood-thinking">
+                            <span class="fs-1 d-block mb-1">🤔</span>
+                            <span class="small">深思</span>
+                        </label>
+                    </div>
+                    <div class="col-4">
+                        <input type="radio" class="btn-check" name="mood" id="mood-angry" value="angry" autocomplete="off">
+                        <label class="btn btn-outline-light text-dark border-0 p-2 w-100 mood-btn" for="mood-angry">
+                            <span class="fs-1 d-block mb-1">😡</span>
+                            <span class="small">愤怒</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-link text-muted text-decoration-none me-auto" id="resetRating">重置我的评分</button>
+                <button type="button" class="btn btn-primary rounded-pill px-4" id="submitRating">我选好了</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="movie-backdrop" style="background-image: url('{{ movie.poster_url }}');">
+    <div class="backdrop-overlay"></div>
+</div>
+
+<div class="container py-5 position-relative" style="z-index: 2;">
+    <div class="row">
+
+<div class="container movie-detail-container">
+    <div class="row">
+        <!-- Poster -->
+        <div class="col-md-4 col-lg-3 text-center">
+            <div class="poster-container position-relative rounded shadow-lg overflow-hidden mb-3">
+                <img src="{{ movie.poster_url }}" class="img-fluid w-100" alt="{{ movie.title }}" style="object-fit: cover;" onerror="this.src='https://placehold.co/300x450/2a2a2a/FFFFFF?text={{ movie.title|urlencode }}'">
+            </div>
+        </div>
+
+        <!-- Info -->
+        <div class="col-md-8 col-lg-9 d-flex flex-column justify-content-between">
+            <div>
+                <h1 class="movie-title display-4 fw-bold mb-2">{{ movie.title }} 
+                    <span class="text-muted fs-3">({{ movie.release_year }})</span>
+                </h1>
+                
+                <div class="d-flex flex-wrap align-items-center mb-4 text-light gap-3">
+                    <div class="d-flex align-items-center">
+                    <div class="position-relative d-inline-flex align-items-center justify-content-center me-2" style="width: 50px; height: 50px; border-radius: 50%; background-color: #0d253f; border: 3px solid #21d07a;">
+                        <span class="fw-bold text-white">{{ movie.avg_rating|floatformat:1 }}</span>
+                        <span class="small position-absolute" style="top: 5px; right: 5px; font-size: 0.6rem;">%</span>
+                    </div>
+                    <span class="fw-bold me-3">用户评分</span>
+
+                    <button type="button" class="btn btn-dark rounded-pill px-3 py-1 border border-secondary" 
+                        {% if user.is_authenticated %}
+                            data-bs-toggle="modal" data-bs-target="#ratingModal"
+                        {% else %}
+                            onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"
+                        {% endif %}
+                        style="background-color: #032541;">
+                        <span class="text-white me-1">你的</span> <span class="text-info fw-bold text-decoration-underline">感觉如何?</span> <i class="fas fa-info-circle ms-1 text-white-50"></i>
+                    </button>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="加入片单" style="width: 40px; height: 40px;" 
+                        {% if not user.is_authenticated %}onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"{% endif %}>
+                        <i class="fas fa-list"></i>
+                    </button>
+                    <button class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="喜欢" style="width: 40px; height: 40px;"
+                        {% if not user.is_authenticated %}onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"{% endif %}>
+                        <i class="fas fa-heart"></i>
+                    </button>
+                    <button class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="收藏" style="width: 40px; height: 40px;"
+                        {% if not user.is_authenticated %}onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"{% endif %}>
+                        <i class="fas fa-bookmark"></i>
+                    </button>
+                </div>
+
+                    <div class="text-white-50 ms-3">
+                         {% if movie.runtime %}
+                        <span>{{ movie.runtime }} 分钟</span>
+                        {% endif %}
+                        <span class="mx-2">•</span>
+                        <span>{{ movie.genres|default:"暂无分类" }}</span>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <h5 class="text-white italic opacity-75 mb-3 fst-italic">{{ movie.tagline|default:"" }}</h5>
+                    <h4 class="mb-2 text-white">简介</h4>
+                    <p class="lead text-gray-300 mb-4" style="font-size: 1rem; line-height: 1.5;">{{ movie.overview }}</p>
+                </div>
+            </div>
+            
+            <div class="row g-4 mt-auto">
+                {% for c in movie.crew|slice:":4" %}
+                <div class="col-6 col-md-4">
+                    <div class="fw-bold text-white">{{ c.name }}</div>
+                    <div class="small text-muted">{{ c.job }}</div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Section Split -->
+    <div class="row mt-5">
+        <!-- Left Column: Cast, Reviews, Recommendations -->
+        <div class="col-md-9 pe-md-5">
+            <!-- Cast -->
+            <h4 class="mb-4 border-start border-4 border-danger ps-3">演员阵容</h4>
+            <div class="row g-3 mb-5 flex-nowrap overflow-auto pb-3" style="scrollbar-width: thin;">
+                {% if movie.cast %}
+                    {% for actor in movie.cast %}
+                    <div class="col-4 col-md-2" style="min-width: 140px;">
+                        <div class="card h-100 bg-dark border-secondary shadow-sm overflow-hidden">
+                            <img src="{{ actor.avatar|default:'https://placehold.co/138x175/333/fff?text=No+Img' }}" class="card-img-top" alt="{{ actor.name }}" style="height: 175px; object-fit: cover;" onerror="this.src='https://placehold.co/138x175/333/fff?text={{ actor.name|urlencode }}'">
+                            <div class="card-body p-2">
+                                <p class="card-title small fw-bold text-white mb-1 text-truncate" title="{{ actor.name }}">{{ actor.name }}</p>
+                                <p class="card-text small text-muted text-truncate" title="{{ actor.role }}">{{ actor.role }}</p>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+
+            <!-- Reviews & Discussions (Vue.js App) -->
+            <div id="comments-app" class="mb-5">
+                <h4 class="mb-4 border-start border-4 border-danger ps-3">用户评论与讨论 <span class="badge bg-secondary fs-6 align-middle ms-2">Vue.js Powered</span></h4>
+                
+                <div class="list-group mb-4" id="comments-list">
+                    <!-- Local Comments (Rendered by Vue) -->
+                    <div v-for="(comment, index) in comments" :key="'local-'+index" class="list-group-item bg-dark border-secondary text-light mb-2 rounded animate-fade-in">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1 text-danger">
+                                [[ comment.author ]]
+                                <span v-if="comment.sentiment_label === 'positive'" class="badge bg-success ms-2" style="font-size: 0.6rem;">
+                                    <i class="fas fa-thumbs-up"></i> 好评 ([[ comment.sentiment_score ]])
+                                </span>
+                                <span v-else-if="comment.sentiment_label === 'negative'" class="badge bg-danger ms-2" style="font-size: 0.6rem;">
+                                    <i class="fas fa-thumbs-down"></i> 差评 ([[ comment.sentiment_score ]])
+                                </span>
+                            </h6>
+                            <small class="text-muted">[[ comment.created_at ]]</small>
+                        </div>
+                        <p class="mb-1 small text-gray-300">[[ comment.content ]]</p>
+                    </div>
+
+                    <!-- TMDB Reviews (Static) -->
+                    {% for review in movie.reviews %}
+                    <div class="list-group-item bg-dark border-secondary text-light mb-2 rounded">
+                        <div class="d-flex w-100 justify-content-between">
+                            <h6 class="mb-1 text-warning">{{ review.author }} (TMDB)</h6>
+                            <small class="text-muted">{{ review.created_at|slice:":10" }}</small>
+                        </div>
+                        <p class="mb-1 small text-gray-300">{{ review.content|truncatewords:30 }}</p>
+                    </div>
+                    {% endfor %}
+                    
+                    <div v-if="comments.length === 0" class="alert alert-dark text-center" role="alert">
+                        <i class="far fa-comments fa-2x mb-2 text-secondary"></i>
+                        <p class="mb-0 text-muted">还没有人讨论这部电影，来发布第一条讨论吧！</p>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <div class="input-group">
+                        <textarea v-model="newCommentContent" class="form-control bg-dark text-white border-secondary" rows="3" placeholder="发表你的看法..." {% if not user.is_authenticated %}readonly onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"{% endif %}></textarea>
+                        <button @click="submitComment" class="btn btn-danger px-4" type="button" :disabled="isSubmitting" {% if not user.is_authenticated %}onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"{% endif %}>
+                            <span v-if="isSubmitting"><i class="fas fa-spinner fa-spin"></i> 发布中</span>
+                            <span v-else>发布</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Sidebar Metadata -->
+        <div class="col-md-3">
+            <div class="movie-sidebar text-light">
+                <div class="mb-4">
+                    <h6 class="fw-bold mb-1">原名</h6>
+                    <p class="text-secondary">{{ movie.original_title|default:movie.title }}</p>
+                </div>
+                
+                <div class="mb-4">
+                    <h6 class="fw-bold mb-1">状态</h6>
+                    <p class="text-secondary">{{ movie.status|default:"已上映" }}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="fw-bold mb-1">默认语言</h6>
+                    <p class="text-secondary">{{ movie.original_language|upper }}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="fw-bold mb-1">预算</h6>
+                    <p class="text-secondary">{% if movie.budget > 0 %}${{ movie.budget|floatformat:"0" }}{% else %}-{% endif %}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="fw-bold mb-1">票房</h6>
+                    <p class="text-secondary">{% if movie.revenue > 0 %}${{ movie.revenue|floatformat:"0" }}{% else %}-{% endif %}</p>
+                </div>
+
+                <div class="mb-4">
+                    <h6 class="fw-bold mb-2">关键词</h6>
+                    <div class="d-flex flex-wrap gap-1">
+                        {% for keyword in movie.keywords %}
+                        <span class="badge bg-dark border border-secondary text-secondary fw-normal">{{ keyword }}</span>
+                        {% empty %}
+                        <span class="text-muted small">暂无关键词</span>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recommendations (Full Width) -->
+    <div class="row mt-5 border-top border-secondary pt-5">
+        <div class="col-12">
+            <h4 class="mb-4 border-start border-4 border-danger ps-3">为您推荐</h4>
+            <div class="movie-scroll-container">
+                {% for sm in similar_movies %}
+                <a href="{% url 'movie_detail' sm.id %}" class="text-decoration-none">
+                    <div class="movie-card">
+                        <img src="{{ sm.poster_url }}" alt="{{ sm.title }}" loading="lazy" onerror="this.src='https://placehold.co/300x450/2a2a2a/FFFFFF?text={{ sm.title|urlencode }}'">
+                        <div class="mt-2">
+                            <h6 class="movie-card-title text-truncate">{{ sm.title }}</h6>
+                            <small class="text-muted">{{ sm.match_score }}% 匹配</small>
+                        </div>
+                    </div>
+                </a>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // === Range Slider & Mood Logic ===
+    const range = document.getElementById('scoreRange');
+    const value = document.getElementById('scoreValue');
+    
+    // Check for existing rating
+    {% if user_rating %}
+    const userScore = {{ user_rating.score|default:0 }} * 10; // Convert 0-10 back to 0-100
+    const userMood = "{{ user_rating.mood|default:'' }}";
+    
+    if (range) {
+        range.value = userScore;
+        if (value) value.innerText = userScore;
+    }
+    
+    if (userMood) {
+        const moodRadio = document.querySelector(`input[name="mood"][value="${userMood}"]`);
+        if (moodRadio) moodRadio.checked = true;
+    }
+    {% endif %}
+    
+    // Init value
+    if (range) {
+        // Function to update background gradient
+        function updateRangeBackground(slider) {
+            const val = (slider.value - slider.min) / (slider.max - slider.min) * 100;
+            slider.style.background = `linear-gradient(to right, #0d6efd ${val}%, #e9ecef ${val}%)`;
+        }
+
+        // Initialize
+        updateRangeBackground(range);
+        
+        // Listener
+        range.addEventListener('input', function() {
+            if (value) value.innerText = this.value;
+            updateRangeBackground(this);
+        });
+
+        // Reset Button
+        const resetBtn = document.getElementById('resetRating');
+        if (resetBtn) {
+            resetBtn.addEventListener('click', function() {
+                range.value = 50;
+                if (value) value.textContent = 50;
+                updateRangeBackground(range);
+                document.querySelectorAll('input[name="mood"]').forEach(el => el.checked = false);
+            });
+        }
+
+        // Submit Button
+        const submitBtn = document.getElementById('submitRating');
+        if (submitBtn) {
+            submitBtn.addEventListener('click', function() {
+                const score = range.value / 10; // Convert 0-100 to 0-10
+                const moodEl = document.querySelector('input[name="mood"]:checked');
+                const mood = moodEl ? moodEl.value : '';
+                const movieId = {{ movie.id }};
+
+                // Send to backend
+                const formData = new FormData();
+                formData.append('score', score); // 0-10 scale
+                formData.append('mood', mood);
+                formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+                // Disable button
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 提交中...';
+
+                fetch(`/movie/${movieId}/rate/`, {
+                    method: 'POST',
+                    body: formData,
+                    headers: {
+                        'X-CSRFToken': '{{ csrf_token }}'
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '我选好了';
+
+                    if(data.status === 'success') {
+                        // Close modal robustly
+                        const modalEl = document.getElementById('ratingModal');
+                        const modalInstance = bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl);
+                        modalInstance.hide();
+                        
+                        // Show success toast
+                        const toastContainer = document.createElement('div');
+                        toastContainer.style.position = 'fixed';
+                        toastContainer.style.top = '20px';
+                        toastContainer.style.right = '20px';
+                        toastContainer.style.zIndex = '9999';
+                        toastContainer.innerHTML = `
+                            <div class="toast show align-items-center text-white bg-success border-0" role="alert" aria-live="assertive" aria-atomic="true">
+                                <div class="d-flex">
+                                    <div class="toast-body">
+                                        <i class="fas fa-check-circle me-2"></i> 评分保存成功
+                                    </div>
+                                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+                                </div>
+                            </div>
+                        `;
+                        document.body.appendChild(toastContainer);
+                        setTimeout(() => toastContainer.remove(), 3000);
+                        
+                        // Update average rating on page if exists
+                        const avgBadge = document.querySelector('.badge.bg-secondary');
+                        if (avgBadge && data.new_avg) {
+                            avgBadge.innerText = `用户评分 ${parseFloat(data.new_avg).toFixed(1)}%`;
+                        }
+
+                        // IMPORTANT: Do NOT reload page automatically, let user stay
+                    } else {
+                        alert(data.message);
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = '我选好了';
+                    alert('提交失败，请重试');
+                });
+            });
+        }
+    }
+
+    // === Comment Logic (Vue.js) ===
+    const { createApp } = Vue;
+
+    createApp({
+        delimiters: ['[[', ']]'],
+        data() {
+            return {
+                comments: [
+                    {% for comment in movie.comments.all %}
+                    {
+                        author: "{{ comment.user.username }}",
+                        content: `{{ comment.content|escapejs }}`,
+                        created_at: "{{ comment.created_at|date:'Y-m-d' }}",
+                        sentiment_score: {{ comment.sentiment_score|default:0 }},
+                        sentiment_label: "{{ comment.sentiment_label }}"
+                    },
+                    {% endfor %}
+                ],
+                newCommentContent: '',
+                isSubmitting: false,
+                movieId: {{ movie.id }}
+            }
+        },
+        methods: {
+            submitComment() {
+                if (!this.newCommentContent.trim()) {
+                    alert('评论内容不能为空');
+                    return;
+                }
+
+                this.isSubmitting = true;
+                
+                const formData = new FormData();
+                formData.append('content', this.newCommentContent);
+                formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+                
+                fetch(`/movie/${this.movieId}/comment/`, {
+                    method: 'POST',
+                    body: formData
+                })
+                .then(response => response.json())
+                .then(data => {
+                    this.isSubmitting = false;
+                    if (data.status === 'success') {
+                        // Add new comment to top
+                        this.comments.unshift({
+                            author: data.comment.author,
+                            content: data.comment.content,
+                            created_at: data.comment.created_at,
+                            sentiment_score: data.comment.sentiment_score,
+                            sentiment_label: data.comment.sentiment_label
+                        });
+                        this.newCommentContent = '';
+                    } else {
+                        alert(data.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('网络错误，请重试');
+                    this.isSubmitting = false;
+                });
+            }
+        }
+    }).mount('#comments-app');
+
+    // Watchlist Logic
+    const watchlistBtn = document.getElementById('watchlist-btn');
+    if (watchlistBtn) {
+        watchlistBtn.addEventListener('click', function() {
+            const btn = this;
+            const originalText = btn.innerHTML;
+            const movieId = btn.dataset.movieId;
+            
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> 处理中...';
+
+            fetch(`/users/watchlist/add/${movieId}/`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': '{{ csrf_token }}'
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    btn.innerHTML = '<i class="fas fa-check me-2"></i> 已加入片单';
+                    btn.classList.remove('btn-secondary-custom');
+                    btn.classList.add('btn-success');
+                } else {
+                    alert(data.message);
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+        });
+    }
+});
+</script>
+{% endblock %}

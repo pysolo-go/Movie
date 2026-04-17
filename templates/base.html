@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}MovieRec - 沉浸式电影推荐{% endblock %}</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.1/css/bootstrap.min.css" rel="stylesheet">
+    <!-- FontAwesome -->
+    <link href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.2/css/all.min.css" rel="stylesheet">
+    <!-- Google Fonts (已移除以优化加载速度) -->
+    <!-- <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Roboto:wght@300;400;500&display=swap" rel="stylesheet"> -->
+    <!-- Custom CSS -->
+    <link href="/static/css/style.css?v=1" rel="stylesheet">
+    <link href="/static/css/iqiyi_btn.css?v=1" rel="stylesheet">
+    <!-- Vue 3 CDN -->
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Navbar -->
+    <nav class="navbar navbar-expand-lg fixed-top navbar-dark" style="background-color: rgba(0,0,0,0.85);">
+        <div class="container-fluid px-3 px-lg-5">
+            <a class="navbar-brand fw-bold text-danger fs-3" href="/">MOVIE<span class="text-white">REC</span></a>
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse bg-black bg-lg-transparent p-3 p-lg-0 rounded mt-2 mt-lg-0" id="navbarNav">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/">首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'movie_library' %}">电影库</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'latest_movies' %}">最新上映</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'algorithm_demo' %}">算法动画</a>
+                    </li>
+                    {% if user.is_authenticated %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'chat_page' %}">AI 推荐</a>
+                    </li>
+                    {% endif %}
+                    {% if user.is_staff %}
+                    <li class="nav-item">
+                        <a class="nav-link" href="{% url 'dashboard' %}">数据大屏</a>
+                    </li>
+                    {% endif %}
+                </ul>
+                
+                <div class="d-flex flex-column flex-lg-row align-items-lg-center gap-3">
+                    <form class="d-flex w-100 w-lg-auto" role="search" action="{% url 'movie_library' %}" method="get">
+                        <div class="input-group bg-dark border border-secondary rounded-pill w-100">
+                            <button class="input-group-text bg-transparent border-0 text-secondary" type="submit"><i class="fas fa-search"></i></button>
+                            <input class="form-control bg-transparent border-0 text-white shadow-none" type="search" name="q" placeholder="搜索电影/拼音..." aria-label="Search" value="{{ query|default:'' }}">
+                        </div>
+                    </form>
+                    
+                    {% if user.is_authenticated %}
+                    <div class="dropdown d-none d-lg-block">
+                        <a class="nav-link dropdown-toggle text-white d-flex align-items-center" href="#" role="button" data-bs-toggle="dropdown">
+                            {% if user.avatar %}
+                                <img src="{{ user.avatar.url }}" class="rounded-circle me-2 object-fit-cover" width="32" height="32" style="object-fit: cover;">
+                            {% else %}
+                                <img src="https://ui-avatars.com/api/?name={{ user.username }}&background=E50914&color=fff" class="rounded-circle me-2" width="32" height="32">
+                            {% endif %}
+                            <span>
+                                {% if user.first_name or user.last_name %}
+                                    {{ user.first_name }} {{ user.last_name }}
+                                {% else %}
+                                    {{ user.username }}
+                                {% endif %}
+                            </span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-dark dropdown-menu-end">
+                            <li><a class="dropdown-item" href="{% url 'profile' %}">个人中心</a></li>
+                            <li><a class="dropdown-item" href="{% url 'watchlist' %}">我的片单</a></li>
+                            <li><a class="dropdown-item" href="{% url 'interest_selection' %}">偏好设置</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{% url 'logout' %}">退出登录</a></li>
+                        </ul>
+                    </div>
+                    <!-- Mobile User Menu -->
+                    <div class="d-lg-none mt-3 border-top border-secondary pt-3">
+                        <div class="d-flex align-items-center mb-3">
+                            {% if user.avatar %}
+                                <img src="{{ user.avatar.url }}" class="rounded-circle me-2 object-fit-cover" width="32" height="32" style="object-fit: cover;">
+                            {% else %}
+                                <img src="https://ui-avatars.com/api/?name={{ user.username }}&background=E50914&color=fff" class="rounded-circle me-2" width="32" height="32">
+                            {% endif %}
+                            <span class="text-white">
+                                {% if user.first_name or user.last_name %}
+                                    {{ user.first_name }} {{ user.last_name }}
+                                {% else %}
+                                    {{ user.username }}
+                                {% endif %}
+                            </span>
+                        </div>
+                        <a class="d-block text-secondary text-decoration-none mb-2" href="{% url 'profile' %}"><i class="fas fa-user me-2"></i>个人中心</a>
+                        <a class="d-block text-secondary text-decoration-none mb-2" href="{% url 'watchlist' %}"><i class="fas fa-bookmark me-2"></i>我的片单</a>
+                        <a class="d-block text-secondary text-decoration-none mb-2" href="{% url 'logout' %}"><i class="fas fa-sign-out-alt me-2"></i>退出登录</a>
+                    </div>
+                    {% else %}
+                    <a href="{% url 'login' %}" class="btn btn-danger btn-sm px-4 rounded-pill fw-bold w-100 w-lg-auto">登录</a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    {% block content %}{% endblock %}
+
+    <!-- Footer -->
+    <footer class="footer mt-auto py-5 text-center text-secondary">
+        <div class="container">
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <h5 class="text-white mb-3">MovieRec</h5>
+                    <ul class="list-unstyled">
+                        <li><a href="#" class="text-secondary text-decoration-none">关于我们</a></li>
+                        <li><a href="#" class="text-secondary text-decoration-none">联系方式</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <h5 class="text-white mb-3">探索</h5>
+                    <ul class="list-unstyled">
+                        <li><a href="#" class="text-secondary text-decoration-none">电影分类</a></li>
+                        <li><a href="#" class="text-secondary text-decoration-none">热门榜单</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <h5 class="text-white mb-3">社区</h5>
+                    <ul class="list-unstyled">
+                        <li><a href="#" class="text-secondary text-decoration-none">讨论区</a></li>
+                        <li><a href="#" class="text-secondary text-decoration-none">活动</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-3">
+                    <h5 class="text-white mb-3">关注我们</h5>
+                    <div class="fs-4">
+                        <i class="fab fa-twitter me-3"></i>
+                        <i class="fab fa-instagram me-3"></i>
+                        <i class="fab fa-github"></i>
+                    </div>
+                </div>
+            </div>
+            <p class="mb-0 small">© 2025 基于机器学习的智能电影推荐系统. Designed by Trae AI.</p>
+        </div>
+    </footer>
+
+    <!-- AI Chat Widget (已移除，改为独立页面) -->
+    <!-- <div id="ai-chat-widget"> ... </div> -->
+
+    <!-- Bootstrap JS -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.3.1/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- AI Chat Logic (Removed for dedicated page) -->
+    
+    <!-- Navbar Scroll Effect -->
+    <script>
+        window.addEventListener('scroll', function() {
+            const navbar = document.querySelector('.navbar');
+            if (window.scrollY > 50) {
+                navbar.classList.add('bg-black', 'shadow');
+            } else {
+                navbar.classList.remove('bg-black', 'shadow');
+            }
+        });
+    </script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

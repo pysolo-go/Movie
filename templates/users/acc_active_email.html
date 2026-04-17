@@ -1,0 +1,9 @@
+Hi {{ user.username }},
+
+请点击下面的链接激活您的 MovieRec 账号：
+
+http://{{ domain }}{% url 'activate' uidb64=uid token=token %}
+
+如果您没有注册该账号，请忽略此邮件。
+
+MovieRec 团队

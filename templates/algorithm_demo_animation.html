@@ -1,0 +1,823 @@
+{% extends "base.html" %}
+
+{% block title %}算法动画 - MovieRec{% endblock %}
+
+{% block content %}
+<main class="algo-page">
+  <div class="algo-wrap">
+    <div class="algo-header">
+      <div class="algo-header-left">
+        <div class="algo-title">推荐算法演示</div>
+        <div class="algo-subtitle">流程动画 → 算法动画（内容相似 / SVD++ / 融合）</div>
+      </div>
+      <button class="btn btn-danger rounded-pill px-4 fw-bold" id="startBtn">开始</button>
+    </div>
+
+    <div class="algo-main">
+    <section class="algo-card algo-flow">
+      <div class="algo-card-head">
+        <div class="algo-card-title">流程演示动画</div>
+        <div class="algo-card-meta" id="flowStatus">未开始</div>
+      </div>
+      <div class="algo-stage" id="stage">
+        <div class="algo-dot" id="algoDot"></div>
+
+        <div class="algo-grid">
+          <div class="algo-node algo-node--cold" data-step="cold">
+            <div class="algo-node-title">冷启动判断</div>
+            <div class="algo-node-sub">是否存在评分记录</div>
+          </div>
+          <div class="algo-node algo-node--cand" data-step="candidates">
+            <div class="algo-node-title">候选集</div>
+            <div class="algo-node-sub">热门中筛未看过</div>
+          </div>
+          <div class="algo-node algo-node--content" data-step="content">
+            <div class="algo-node-title">内容相似召回</div>
+            <div class="algo-node-sub">TF‑IDF + 余弦</div>
+          </div>
+          <div class="algo-node algo-node--svd" data-step="svd">
+            <div class="algo-node-title">SVD++ 预测</div>
+            <div class="algo-node-sub">predict(user, item)</div>
+          </div>
+          <div class="algo-node algo-node--fusion" data-step="fusion">
+            <div class="algo-node-title">融合 & 兜底</div>
+            <div class="algo-node-sub">去重 + 不足补齐</div>
+          </div>
+        </div>
+
+        <svg class="algo-lines" viewBox="0 0 1000 340" preserveAspectRatio="none" aria-hidden="true">
+          <path class="algo-line" d="M150,86 C320,86 320,86 490,86" />
+          <path class="algo-line" d="M510,86 C680,86 680,86 850,86" />
+          <path class="algo-line" d="M170,238 C440,238 560,238 830,238" />
+          <path class="algo-line" d="M170,238 C170,160 170,160 170,86" />
+          <path class="algo-line" d="M830,238 C830,160 830,160 830,86" />
+        </svg>
+      </div>
+
+      <div class="flow-code">
+        <div class="flow-code-head">
+          <div>
+            <div class="flow-code-title" id="algoTitle">算法演示动画</div>
+            <div class="flow-code-sub" id="algoDesc">等待开始</div>
+          </div>
+        </div>
+        <div class="algo-code" id="algoCode"></div>
+      </div>
+    </section>
+
+    <section class="algo-card algo-algo">
+      <div class="algo-card-head">
+        <div class="algo-card-title">算法演示数据</div>
+        <div class="algo-pill" id="topnPill">Top‑6</div>
+      </div>
+      <div class="algo-topn algo-topn--fill">
+        <div class="algo-topn-head">
+          <span>Top‑N 实时浮动</span>
+          <span class="algo-topn-context" id="topnContext">算法：—</span>
+        </div>
+        <div class="algo-topn-list" id="topnList"></div>
+      </div>
+    </section>
+    </div>
+  </div>
+</main>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+  html, body { height: 100%; overflow: hidden; }
+  @keyframes floatGlow {
+    0% { transform: translateY(0); filter: drop-shadow(0 0 0 rgba(229,9,20,0)); }
+    50% { transform: translateY(-1px); filter: drop-shadow(0 10px 22px rgba(0,0,0,0.25)); }
+    100% { transform: translateY(0); filter: drop-shadow(0 0 0 rgba(229,9,20,0)); }
+  }
+  .algo-page {
+    height: 100vh;
+    padding-top: 6.5rem;
+    overflow: hidden;
+  }
+  .algo-wrap {
+    height: calc(100vh - 6.5rem);
+    padding: 16px clamp(24px, 6vw, 96px) 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .algo-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .algo-title { color: #fff; font-weight: 900; letter-spacing: 0.2px; font-size: 1.45rem; line-height: 1.1; }
+  .algo-subtitle { color: rgba(255,255,255,0.55); font-size: 0.86rem; margin-top: 6px; }
+  .algo-main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    align-items: stretch;
+  }
+
+  .algo-card {
+    background: rgba(20, 20, 20, 0.85);
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 20px;
+    padding: 14px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    position: relative;
+    transform: translateZ(0);
+  }
+  .algo-card::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 20px;
+    pointer-events: none;
+    background: radial-gradient(900px 220px at 18% 0%, rgba(229,9,20,0.10), rgba(0,0,0,0) 55%),
+                radial-gradient(900px 260px at 95% 35%, rgba(13,110,253,0.08), rgba(0,0,0,0) 55%);
+    opacity: 0.9;
+  }
+  .algo-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 20px;
+    pointer-events: none;
+    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, rgba(255,255,255,0) 1px, rgba(255,255,255,0) 10px);
+    opacity: 0.05;
+    transform: translateZ(0);
+  }
+  .algo-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+  .algo-card-title { color: rgba(255,255,255,0.95); font-weight: 900; font-size: 1.05rem; }
+  .algo-card-sub { color: rgba(255,255,255,0.55); font-size: 0.82rem; margin-top: 2px; }
+  .algo-card-meta { color: rgba(255,255,255,0.65); font-size: 0.86rem; white-space: nowrap; }
+  .algo-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(0,0,0,0.35);
+    color: rgba(255,255,255,0.85);
+    font-weight: 800;
+    font-size: 0.82rem;
+    white-space: nowrap;
+  }
+
+  .algo-stage {
+    position: relative;
+    height: 260px;
+    flex: none;
+    border-radius: 18px;
+    border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(0,0,0,0.55);
+    padding: 14px;
+    overflow: hidden;
+  }
+  .algo-stage::before {
+    content: "";
+    position: absolute;
+    inset: -40% 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(229,9,20,0), rgba(229,9,20,0.12), rgba(229,9,20,0));
+    opacity: 0;
+    z-index: 1;
+  }
+  .algo-stage::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(900px 280px at 35% 0%, rgba(255,255,255,0.06), rgba(0,0,0,0) 55%),
+                radial-gradient(700px 240px at 90% 70%, rgba(255,255,255,0.04), rgba(0,0,0,0) 55%);
+    opacity: 0.9;
+    z-index: 0;
+  }
+  .algo-grid {
+    position: relative;
+    height: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 12px;
+    z-index: 2;
+  }
+  .algo-node {
+    border: 1px solid rgba(255,255,255,0.14);
+    border-radius: 18px;
+    padding: 10px 10px 9px;
+    background: rgba(0,0,0,0.55);
+    opacity: 0.78;
+    transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease, opacity 220ms ease;
+    min-height: 76px;
+  }
+  .algo-node-title { color: rgba(255,255,255,0.95); font-weight: 900; font-size: 0.9rem; }
+  .algo-node-sub { color: rgba(255,255,255,0.55); font-size: 0.78rem; margin-top: 4px; }
+  .algo-node.active {
+    opacity: 1;
+    border-color: rgba(229,9,20,0.7);
+    box-shadow: 0 0 0 2px rgba(229,9,20,0.22), 0 18px 44px rgba(0,0,0,0.35);
+    transform: translateY(-1px);
+  }
+  .algo-node--cold { grid-column: 1; grid-row: 1; }
+  .algo-node--cand { grid-column: 2; grid-row: 1; }
+  .algo-node--content { grid-column: 3; grid-row: 1; }
+  .algo-node--svd { grid-column: 1; grid-row: 2; }
+  .algo-node--fusion { grid-column: 2 / 4; grid-row: 2; }
+  .algo-lines { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; opacity: 0.85; }
+  .algo-line { fill: none; stroke: rgba(255,255,255,0.18); stroke-width: 3; }
+  .algo-dot {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    background: #E50914;
+    box-shadow: 0 0 0 6px rgba(229,9,20,0.18), 0 0 24px rgba(229,9,20,0.75);
+    transform: translate(-9999px, -9999px);
+    z-index: 3;
+    animation: floatGlow 1.6s ease-in-out infinite;
+  }
+
+  .flow-code { flex: 1; min-height: 0; margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .flow-code-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
+  .flow-code-title { color: rgba(255,255,255,0.95); font-weight: 900; font-size: 0.98rem; }
+  .flow-code-sub { color: rgba(255,255,255,0.55); font-size: 0.78rem; margin-top: 2px; }
+  .algo-code {
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 18px;
+    background: rgba(0,0,0,0.35);
+    padding: 12px;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+  }
+  .algo-code-line {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    gap: 10px;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.86);
+  }
+  .algo-code-ln { color: rgba(255,255,255,0.45); text-align: right; }
+  .algo-code-line.active {
+    border-color: rgba(229,9,20,0.28);
+    background: rgba(229,9,20,0.10);
+  }
+
+  .algo-topn {
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 18px;
+    background: rgba(0,0,0,0.35);
+    padding: 12px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .algo-topn--fill { flex: 1; min-height: 0; }
+  .algo-topn-head { color: rgba(255,255,255,0.90); font-weight: 900; font-size: 0.88rem; margin-bottom: 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .algo-topn-context { color: rgba(255,255,255,0.55); font-weight: 800; font-size: 0.76rem; white-space: nowrap; }
+  .algo-topn-list { display: flex; flex-direction: column; gap: 6px; overflow: hidden; min-height: 0; }
+  .rank-row {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 16px;
+    padding: 6px 8px;
+    background: rgba(255,255,255,0.02);
+    position: relative;
+    transform: translateZ(0);
+  }
+  .rank-main { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+  .rank-left { min-width: 0; flex: 1; }
+  .rank-title { color: rgba(255,255,255,0.94); font-weight: 900; font-size: 0.82rem; line-height: 1.1; }
+  .rank-sub { color: rgba(255,255,255,0.55); font-size: 0.70rem; margin-top: 2px; }
+  .rank-badges { display: none; }
+  .rank-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(255,255,255,0.04);
+    color: rgba(255,255,255,0.82);
+    font-size: 0.70rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .rank-badge.red { border-color: rgba(229,9,20,0.55); color: rgba(229,9,20,0.95); }
+  .rank-badge.green { border-color: rgba(25,135,84,0.55); color: rgba(25,135,84,0.95); }
+  .rank-badge.blue { border-color: rgba(13,110,253,0.55); color: rgba(13,110,253,0.95); }
+  .rank-badge.gray { border-color: rgba(255,255,255,0.22); color: rgba(255,255,255,0.78); }
+  .rank-score { min-width: 76px; text-align: right; color: rgba(255,255,255,0.86); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-weight: 900; white-space: nowrap; overflow: visible; font-size: 0.88rem; }
+  .rank-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; margin-top: 0; }
+  .rank-bar > div { height: 100%; width: 0%; border-radius: 999px; transition: width 240ms ease; background: linear-gradient(90deg, rgba(229,9,20,0.92), rgba(229,9,20,0.25)); }
+  .rank-row.svd .rank-bar > div { background: linear-gradient(90deg, rgba(25,135,84,0.95), rgba(25,135,84,0.25)); }
+  .rank-row.fusion .rank-bar > div { background: linear-gradient(90deg, rgba(13,110,253,0.92), rgba(13,110,253,0.25)); }
+
+  @media (max-width: 991px) {
+    html, body { height: auto; overflow: auto; }
+    .algo-page { height: auto; overflow: visible; }
+    .algo-wrap { height: auto; }
+    .algo-main { grid-template-columns: 1fr; }
+    .algo-stage { height: 380px; }
+    .algo-lines { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .algo-stage::before,
+    .algo-node.active,
+    .algo-dot {
+      animation: none !important;
+    }
+    .rank-bar > div { transition: none !important; }
+  }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  ;(() => {
+    const startBtn = document.getElementById('startBtn')
+    const flowStatus = document.getElementById('flowStatus')
+    const stage = document.getElementById('stage')
+    const dotEl = document.getElementById('algoDot')
+    const algoTitle = document.getElementById('algoTitle')
+    const algoDesc = document.getElementById('algoDesc')
+    const algoCode = document.getElementById('algoCode')
+    const topnList = document.getElementById('topnList')
+    const topnContext = document.getElementById('topnContext')
+    const topnPill = document.getElementById('topnPill')
+
+    let topN = 6
+    const nodes = {
+      cold: stage.querySelector('[data-step="cold"]'),
+      candidates: stage.querySelector('[data-step="candidates"]'),
+      content: stage.querySelector('[data-step="content"]'),
+      svd: stage.querySelector('[data-step="svd"]'),
+      fusion: stage.querySelector('[data-step="fusion"]'),
+    }
+
+    let running = false
+    let token = 0
+    let dotAnim = null
+    let codeLines = []
+    let topnDom = new Map()
+    let lastTopItems = []
+    let lastTopType = ''
+
+    function sleep(ms, t) {
+      return new Promise(resolve => {
+        const start = performance.now()
+        const tick = () => {
+          if (t !== token) return resolve()
+          if (performance.now() - start >= ms) return resolve()
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+      })
+    }
+
+    function clamp(x, lo, hi) {
+      return Math.max(lo, Math.min(hi, x))
+    }
+
+    function fmt(x, d = 3) {
+      return Number(x).toFixed(d)
+    }
+
+    function clearActiveNode() {
+      Object.values(nodes).forEach(n => n.classList.remove('active'))
+    }
+
+    function setActiveNode(key) {
+      clearActiveNode()
+      if (nodes[key]) nodes[key].classList.add('active')
+    }
+
+    function posFor(el) {
+      const r = el.getBoundingClientRect()
+      const s = stage.getBoundingClientRect()
+      return { x: r.left - s.left + r.width / 2, y: r.top - s.top + r.height / 2 }
+    }
+
+    async function moveDot(fromEl, toEl, ms, t) {
+      if (t !== token) return
+      const from = posFor(fromEl)
+      const to = posFor(toEl)
+      if (dotAnim) dotAnim.cancel()
+      dotAnim = dotEl.animate(
+        [{ transform: `translate(${from.x}px, ${from.y}px)` }, { transform: `translate(${to.x}px, ${to.y}px)` }],
+        { duration: ms, easing: 'ease-in-out', fill: 'forwards' }
+      )
+      await dotAnim.finished.catch(() => {})
+    }
+
+    function renderCode(lines) {
+      algoCode.innerHTML = ''
+      codeLines = lines.map((txt, i) => {
+        const row = document.createElement('div')
+        row.className = 'algo-code-line'
+        const ln = document.createElement('div')
+        ln.className = 'algo-code-ln'
+        ln.textContent = String(i + 1)
+        const ct = document.createElement('div')
+        ct.textContent = txt
+        row.appendChild(ln)
+        row.appendChild(ct)
+        algoCode.appendChild(row)
+        return row
+      })
+    }
+
+    function highlightCode(idx) {
+      codeLines.forEach(l => l.classList.remove('active'))
+      if (codeLines[idx]) codeLines[idx].classList.add('active')
+    }
+
+    function flipReorder(container, newOrder) {
+      const first = new Map()
+      Array.from(container.children).forEach(el => first.set(el.dataset.id, el.getBoundingClientRect()))
+
+      newOrder.forEach(el => container.appendChild(el))
+
+      const last = new Map()
+      Array.from(container.children).forEach(el => last.set(el.dataset.id, el.getBoundingClientRect()))
+
+      newOrder.forEach(el => {
+        const f = first.get(el.dataset.id)
+        const l = last.get(el.dataset.id)
+        if (!f || !l) {
+          return
+        }
+        const dx = f.left - l.left
+        const dy = f.top - l.top
+        if (dx === 0 && dy === 0) return
+        
+        el.animate(
+          [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }],
+          { duration: 260, easing: 'cubic-bezier(0.2, 0.9, 0.2, 1)' }
+        )
+      })
+    }
+
+    function setTopN(items, type) {
+      lastTopItems = items.slice()
+      lastTopType = type || ''
+      const rows = []
+      for (const it of items.slice(0, topN)) {
+        const id = it.id
+        let row = topnDom.get(id)
+        if (!row) {
+          row = document.createElement('div')
+          row.className = `rank-row ${type || ''}`
+          row.dataset.id = id
+          const main = document.createElement('div')
+          main.className = 'rank-main'
+          const left = document.createElement('div')
+          left.className = 'rank-left'
+          const title = document.createElement('div')
+          title.className = 'rank-title'
+          const sub = document.createElement('div')
+          sub.className = 'rank-sub'
+          const badges = document.createElement('div')
+          badges.className = 'rank-badges'
+          const badge2 = document.createElement('span')
+          badge2.className = 'rank-badge gray'
+          badges.appendChild(badge2)
+          left.appendChild(title)
+          left.appendChild(sub)
+          left.appendChild(badges)
+          const score = document.createElement('div')
+          score.className = 'rank-score'
+          const bar = document.createElement('div')
+          bar.className = 'rank-bar'
+          const fill = document.createElement('div')
+          bar.appendChild(fill)
+          main.appendChild(left)
+          main.appendChild(score)
+          row.appendChild(main)
+          row.appendChild(bar)
+          topnDom.set(id, row)
+        }
+        row.classList.remove('content', 'svd', 'fusion')
+        if (type) row.classList.add(type)
+        row.querySelector('.rank-title').textContent = it.title
+        row.querySelector('.rank-sub').textContent = it.sub || ''
+        const badges = row.querySelectorAll('.rank-badge')
+        if (badges[0]) {
+          badges[0].textContent = it.algoLabel || '算法：—'
+          badges[0].className = `rank-badge ${it.algoColor || 'gray'}`
+        }
+        row.querySelector('.rank-score').textContent = it.scoreText
+        requestAnimationFrame(() => {
+          row.querySelector('.rank-bar > div').style.width = `${Math.round(clamp(it.score01, 0, 1) * 100)}%`
+        })
+        rows.push(row)
+      }
+      flipReorder(topnList, rows)
+    }
+
+    function setTopContext(algoText) {
+      topnContext.textContent = `算法：${algoText || '—'}`
+    }
+
+    function contentData() {
+      const seed = [
+        { t: '科幻', w: 0.52 },
+        { t: '宇宙', w: 0.41 },
+        { t: '动作', w: 0.27 },
+        { t: '救援', w: 0.18 },
+        { t: '悬疑', w: 0.06 },
+      ]
+      const cand = [
+        { id: 'm1', title: '银河之心', tokens: [{ t: '科幻', w: 0.48 }, { t: '宇宙', w: 0.38 }, { t: '爱情', w: 0.14 }, { t: '动作', w: 0.12 }, { t: '救援', w: 0.06 }] },
+        { id: 'm2', title: '风暴边界', tokens: [{ t: '动作', w: 0.44 }, { t: '科幻', w: 0.31 }, { t: '救援', w: 0.21 }, { t: '灾难', w: 0.12 }, { t: '宇宙', w: 0.06 }] },
+        { id: 'm3', title: '钢铁营救', tokens: [{ t: '动作', w: 0.51 }, { t: '救援', w: 0.34 }, { t: '冒险', w: 0.20 }, { t: '科幻', w: 0.08 }, { t: '宇宙', w: 0.02 }] },
+        { id: 'm4', title: '迷雾回廊', tokens: [{ t: '悬疑', w: 0.49 }, { t: '剧情', w: 0.28 }, { t: '宇宙', w: 0.05 }, { t: '动作', w: 0.04 }, { t: '科幻', w: 0.03 }] },
+        { id: 'm5', title: '霓虹追凶', tokens: [{ t: '动作', w: 0.46 }, { t: '悬疑', w: 0.28 }, { t: '追凶', w: 0.22 }, { t: '科幻', w: 0.03 }, { t: '宇宙', w: 0.01 }] },
+        { id: 'm6', title: '深海奇旅', tokens: [{ t: '冒险', w: 0.38 }, { t: '救援', w: 0.24 }, { t: '剧情', w: 0.20 }, { t: '科幻', w: 0.05 }, { t: '宇宙', w: 0.02 }] },
+        { id: 'm7', title: '暗夜歌剧', tokens: [{ t: '剧情', w: 0.33 }, { t: '悬疑', w: 0.27 }, { t: '宇宙', w: 0.04 }, { t: '动作', w: 0.03 }, { t: '科幻', w: 0.02 }] },
+        { id: 'm8', title: '像素大作战', tokens: [{ t: '喜剧', w: 0.31 }, { t: '动画', w: 0.29 }, { t: '冒险', w: 0.18 }, { t: '动作', w: 0.05 }, { t: '科幻', w: 0.02 }] },
+      ]
+      return { seed, cand }
+    }
+
+    function l2(v) {
+      return Math.sqrt(v.reduce((s, x) => s + x * x, 0))
+    }
+
+    function dot(a, b) {
+      let s = 0
+      for (let i = 0; i < Math.min(a.length, b.length); i++) s += a[i] * b[i]
+      return s
+    }
+
+    async function runContentAlgo(t) {
+      algoTitle.textContent = '算法演示动画：内容相似（Boost）'
+      algoDesc.textContent = 'TF‑IDF 权重 → 余弦相似度 → Top‑N 实时重排'
+      setTopContext('内容相似（Boost）')
+      renderCode([
+        'seed = 最近高分电影',
+        'for m in candidates:',
+        '  sim = cosine(tfidf(seed), tfidf(m))',
+        '  update_topN(sim)',
+      ])
+      highlightCode(0)
+      await sleep(240, t)
+      highlightCode(1)
+
+      const { seed, cand } = contentData()
+      const vocab = Array.from(new Set(seed.map(x => x.t).concat(...cand.map(c => c.tokens.map(x => x.t)))))
+      const seedMap = new Map(seed.map(x => [x.t, x.w]))
+      const seedVec = vocab.map(x => seedMap.get(x) || 0)
+      const seedSqTotal = seedVec.reduce((s, x) => s + x * x, 0)
+
+      const states = cand.map(c => {
+        const m = new Map(c.tokens.map(x => [x.t, x.w]))
+        const vec = vocab.map(x => m.get(x) || 0)
+        return { id: c.id, title: c.title, vec, num: 0, seedSq: 0, candSq: 0, sim: 0 }
+      })
+
+      for (let i = 0; i < vocab.length; i++) {
+        if (t !== token) return { boost: [] }
+        highlightCode(2)
+        for (const s of states) {
+          const sv = seedVec[i]
+          const cv = s.vec[i]
+          s.num += sv * cv
+          s.seedSq += sv * sv
+          s.candSq += cv * cv
+          const denom = (Math.sqrt(s.seedSq || seedSqTotal) * Math.sqrt(s.candSq || 1)) || 1
+          s.sim = s.num / denom
+        }
+        const sorted = states.slice().sort((a, b) => b.sim - a.sim)
+        highlightCode(3)
+        setTopN(sorted.map(x => ({
+          id: x.id,
+          title: x.title,
+          sub: `cos=${fmt(x.sim, 3)}`,
+          scoreText: fmt(x.sim, 3),
+          score01: x.sim,
+          algoLabel: '算法：内容相似',
+          algoColor: 'red',
+        })), 'content')
+        await sleep(240, t)
+      }
+
+      const boost = states.slice().sort((a, b) => b.sim - a.sim).slice(0, topN).map(x => ({ id: x.id, title: x.title, sim: x.sim }))
+      return { boost }
+    }
+
+    function svdData() {
+      return {
+        mu: 6.8,
+        bu: 0.35,
+        implicit: [
+          [0.08, -0.02, 0.03, 0.05, -0.01],
+          [0.04, 0.01, -0.02, 0.02, 0.03],
+          [-0.01, 0.06, 0.02, -0.02, 0.01],
+        ],
+        pu: [0.22, -0.08, 0.11, 0.06, -0.03],
+        items: [
+          { id: 'm5', title: '霓虹追凶', bi: 0.18, qi: [0.15, 0.42, 0.08, 0.21, 0.09] },
+          { id: 'm4', title: '迷雾回廊', bi: 0.10, qi: [0.06, 0.36, 0.14, 0.18, 0.05] },
+          { id: 'm7', title: '暗夜歌剧', bi: 0.05, qi: [0.10, 0.28, 0.11, 0.15, 0.07] },
+          { id: 'm8', title: '像素大作战', bi: -0.04, qi: [0.08, 0.12, 0.33, 0.06, 0.18] },
+          { id: 'm2', title: '风暴边界', bi: 0.12, qi: [0.22, 0.18, 0.07, 0.12, 0.09] },
+          { id: 'm1', title: '银河之心', bi: 0.15, qi: [0.26, 0.14, 0.05, 0.11, 0.08] },
+        ],
+      }
+    }
+
+    async function runSvdAlgo(t) {
+      algoTitle.textContent = '算法演示动画：SVD++ 预测排序'
+      algoDesc.textContent = 'μ + b_u + b_i + dot(q_i, p_u′)，并对候选实时重排 Top‑N'
+      setTopContext('SVD++')
+      renderCode([
+        'p_u′ = p_u + (1/sqrt(|N|)) * Σ y_j',
+        'for i in candidates:',
+        '  est = μ + b_u + b_i + dot(q_i, p_u′)',
+        '  update_topN(est)',
+      ])
+      highlightCode(0)
+      await sleep(260, t)
+
+      const d = svdData()
+      const sumY = d.implicit.reduce((acc, v) => acc.map((x, i) => x + v[i]), [0, 0, 0, 0, 0])
+      const scale = 1 / Math.sqrt(d.implicit.length || 1)
+      const puEff = d.pu.map((x, i) => x + sumY[i] * scale)
+
+      const scores = new Map(d.items.map(it => [it.id, { id: it.id, title: it.title, score: 0 }]))
+
+      highlightCode(1)
+      await sleep(200, t)
+
+      for (const it of d.items) {
+        if (t !== token) return { svd: [] }
+        highlightCode(2)
+        let partial = d.mu + d.bu + it.bi
+        for (let k = 0; k < it.qi.length; k++) {
+          partial += it.qi[k] * puEff[k]
+          scores.get(it.id).score = clamp(partial, 0, 10)
+          const sorted = Array.from(scores.values()).sort((a, b) => b.score - a.score)
+          highlightCode(3)
+          setTopN(sorted.map(x => ({
+            id: x.id,
+            title: x.title,
+            sub: `est=${fmt(x.score, 2)}`,
+            scoreText: fmt(x.score, 2),
+            score01: x.score / 10,
+            algoLabel: '算法：SVD++',
+            algoColor: 'green',
+          })), 'svd')
+          await sleep(160, t)
+        }
+      }
+
+      const svd = Array.from(scores.values()).sort((a, b) => b.score - a.score).slice(0, topN).map(x => ({ id: x.id, title: x.title, est: x.score }))
+      return { svd }
+    }
+
+    async function runFusionAlgo(t, boost, svd) {
+      algoTitle.textContent = '算法演示动画：融合去重（Top‑N）'
+      algoDesc.textContent = '多路召回结果去重与融合；实时生成 Top‑N'
+      setTopContext('融合去重')
+      renderCode([
+        'final=[], seen=set()',
+        'push boost (dedup)',
+        'push svd (dedup)',
+        'push hot (fill)',
+      ])
+      highlightCode(0)
+      await sleep(220, t)
+
+      const hot = [
+        { id: 'm3', title: '钢铁营救', score: 0.68 },
+        { id: 'm6', title: '深海奇旅', score: 0.61 },
+        { id: 'm2', title: '风暴边界', score: 0.59 },
+        { id: 'm5', title: '霓虹追凶', score: 0.57 },
+      ]
+
+      const final = []
+      const seen = new Set()
+
+      const pushItem = async (src, idx, it) => {
+        if (t !== token) return
+        if (!seen.has(it.id) && final.length < topN) {
+          seen.add(it.id)
+          final.push({ ...it, src })
+        }
+        setTopN(final.map((x, i) => ({
+          id: x.id,
+          title: `${i + 1}. ${x.title}`,
+          sub: `来源：${x.src}`,
+          scoreText: x.src,
+          score01: clamp((topN - i) / topN, 0, 1),
+          algoLabel: `来源：${x.src}`,
+          algoColor: x.src === 'Boost' ? 'red' : x.src === 'SVD++' ? 'green' : 'gray',
+        })), 'fusion')
+        highlightCode(idx)
+        await sleep(220, t)
+      }
+
+      for (const it of boost.map(x => ({ id: x.id, title: x.title }))) await pushItem('Boost', 1, it)
+      for (const it of svd.map(x => ({ id: x.id, title: x.title }))) await pushItem('SVD++', 2, it)
+      for (const it of hot) await pushItem('热门', 3, it)
+
+      return { final }
+    }
+
+    function resetUI() {
+      clearActiveNode()
+      flowStatus.textContent = '未开始'
+      algoTitle.textContent = '算法演示动画'
+      algoDesc.textContent = '等待开始'
+      setTopContext('')
+      renderCode(['点击右上角“开始”', '流程动画会推进到算法节点', '到达算法节点时自动播放算法动画', 'Top‑N 会实时浮动重排'])
+      highlightCode(0)
+      topnList.innerHTML = ''
+      topnDom.clear()
+      lastTopItems = []
+      lastTopType = ''
+      dotEl.style.transform = 'translate(-9999px, -9999px)'
+    }
+
+    async function runAll(t) {
+      if (running) return
+      running = true
+      startBtn.disabled = true
+      flowStatus.textContent = '运行中…'
+
+      const order = ['cold', 'candidates', 'content', 'svd', 'fusion']
+      let prev = null
+      let boostOut = { boost: [] }
+      let svdOut = { svd: [] }
+
+      for (const key of order) {
+        if (t !== token) return
+        setActiveNode(key)
+
+        if (!prev) {
+          const p = posFor(nodes[key])
+          dotEl.style.transform = `translate(${p.x}px, ${p.y}px)`
+        } else {
+          await moveDot(nodes[prev], nodes[key], 520, t)
+        }
+
+        if (key === 'cold') {
+          flowStatus.textContent = '冷启动判断'
+          await sleep(380, t)
+        }
+        if (key === 'candidates') {
+          flowStatus.textContent = '构建候选集'
+          await sleep(380, t)
+        }
+        if (key === 'content') {
+          flowStatus.textContent = '到达算法：内容相似'
+          boostOut = await runContentAlgo(t)
+        }
+        if (key === 'svd') {
+          flowStatus.textContent = '到达算法：SVD++'
+          svdOut = await runSvdAlgo(t)
+        }
+        if (key === 'fusion') {
+          flowStatus.textContent = '到达算法：融合去重'
+          await runFusionAlgo(t, boostOut.boost || [], svdOut.svd || [])
+        }
+
+        prev = key
+        await sleep(240, t)
+      }
+
+      if (t !== token) return
+      flowStatus.textContent = '完成'
+      startBtn.disabled = false
+      startBtn.textContent = '重新开始'
+      running = false
+    }
+
+    startBtn.addEventListener('click', () => {
+      token += 1
+      resetUI()
+      runAll(token)
+    })
+
+
+    window.addEventListener('resize', () => {
+      const active = stage.querySelector('.algo-node.active')
+      if (!active) return
+      const p = posFor(active)
+      dotEl.style.transform = `translate(${p.x}px, ${p.y}px)`
+    })
+
+    topnPill.textContent = `Top‑${topN}`
+    resetUI()
+  })()
+</script>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container d-flex align-items-center justify-content-center" style="min-height: 80vh;">
+    <div class="card bg-black border border-secondary p-4 shadow-lg text-center" style="width: 100%; max-width: 500px; border-radius: 1rem;">
+        <div class="card-body">
+            <div class="display-1 text-warning mb-4"><i class="fas fa-exclamation-triangle"></i></div>
+            <h2 class="text-white mb-3">激活链接无效</h2>
+            <p class="text-secondary mb-4">
+                该激活链接无效或已过期。
+            </p>
+            <div class="d-grid gap-2">
+                <a href="{% url 'register' %}" class="btn btn-danger rounded-pill">重新注册</a>
+                <a href="{% url 'index' %}" class="btn btn-outline-light rounded-pill">返回首页</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

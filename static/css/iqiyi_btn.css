@@ -1,0 +1,13 @@
+.btn-success-custom {
+    background-color: #00be06; /* iQIYI Green */
+    color: white;
+    border: none;
+    transition: all 0.3s ease;
+}
+
+.btn-success-custom:hover {
+    background-color: #009e05;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 190, 6, 0.4);
+    color: white;
+}

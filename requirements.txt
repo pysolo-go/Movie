@@ -1,0 +1,4 @@
+scikit-surprise==1.1.3
+PyMySQL==1.1.0
+cryptography
+django-redis

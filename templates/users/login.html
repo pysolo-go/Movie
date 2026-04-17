@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container d-flex align-items-center justify-content-center" style="min-height: 80vh;">
+    <div class="card bg-black border border-secondary p-4 shadow-lg" style="width: 100%; max-width: 400px; border-radius: 1rem;">
+        <div class="card-body">
+            <h2 class="text-center text-white mb-4 fw-bold">登录</h2>
+            
+            <form method="post">
+                {% csrf_token %}
+                
+                {% if form.errors %}
+                <div class="alert alert-danger py-2 small">
+                    {{ form.non_field_errors }}
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            {{ error }}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="mb-3">
+                    <label for="id_username" class="form-label text-secondary small">用户名</label>
+                    <input type="text" name="username" class="form-control bg-dark text-white border-secondary" required id="id_username">
+                </div>
+
+                <div class="mb-4">
+                    <label for="id_password" class="form-label text-secondary small">密码</label>
+                    <input type="password" name="password" class="form-control bg-dark text-white border-secondary" required id="id_password">
+                </div>
+
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-danger btn-lg rounded-pill fw-bold">立即登录</button>
+                </div>
+
+                <div class="text-center mt-4">
+                    <p class="text-secondary small">
+                        还没有账号？ <a href="{% url 'register' %}" class="text-white text-decoration-none fw-bold">立即注册</a>
+                    </p>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

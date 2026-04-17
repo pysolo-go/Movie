@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container d-flex align-items-center justify-content-center" style="min-height: 80vh;">
+    <div class="card bg-black border border-secondary p-4 shadow-lg text-center" style="width: 100%; max-width: 500px; border-radius: 1rem;">
+        <div class="card-body">
+            <div class="display-1 text-danger mb-4"><i class="fas fa-envelope-open-text"></i></div>
+            <h2 class="text-white mb-3">验证邮件已发送</h2>
+            <p class="text-secondary mb-4">
+                我们已向您的邮箱发送了一封验证邮件，请查收并点击链接激活您的账号。
+            </p>
+            <div class="alert alert-dark border-secondary text-light small mb-4">
+                如果没有收到邮件，请检查垃圾箱，或联系客服。
+            </div>
+            <a href="{% url 'index' %}" class="btn btn-outline-light rounded-pill">返回首页</a>
+        </div>
+    </div>
+</div>
+{% endblock %}
