@@ -86,6 +86,9 @@
             <a href="{% url 'movie_detail' movie.id %}" class="text-decoration-none">
                 <div class="movie-card">
                     <img src="{{ movie.poster_url }}" alt="{{ movie.title }}" loading="lazy" onerror="this.src='https://placehold.co/300x450/2a2a2a/FFFFFF?text={{ movie.title|urlencode }}'">
+                    <div class="mt-2">
+                        <h6 class="movie-card-title text-truncate text-white mb-1">{{ movie.title }}</h6>
+                    </div>
                     <span class="rating-badge">{{ movie.avg_rating|floatformat:1 }} 分</span>
                 </div>
             </a>
@@ -103,7 +106,7 @@
                 <div class="movie-card">
                     <img src="{{ movie.poster_url }}" alt="{{ movie.title }}" loading="lazy" onerror="this.src='https://placehold.co/300x450/2a2a2a/FFFFFF?text={{ movie.title|urlencode }}'">
                     <div class="mt-2">
-                        <h6 class="movie-card-title text-truncate mb-1">{{ movie.title }}</h6>
+                        <h6 class="movie-card-title text-truncate text-white mb-1">{{ movie.title }}</h6>
                         {% if movie.rec_reason %}
                         <div class="mb-1">
                             <span class="badge bg-primary bg-opacity-75 d-inline-block text-truncate" style="font-size: 0.6rem; max-width: 100%;">{{ movie.rec_reason }}</span>
@@ -129,7 +132,7 @@
                 <div class="movie-card">
                     <img src="{{ movie.poster_url }}" alt="{{ movie.title }}" loading="lazy" onerror="this.src='https://placehold.co/300x450/2a2a2a/FFFFFF?text={{ movie.title|urlencode }}'">
                     <div class="mt-2">
-                        <h6 class="movie-card-title text-truncate">{{ movie.title }}</h6>
+                        <h6 class="movie-card-title text-truncate text-white">{{ movie.title }}</h6>
                     </div>
                 </div>
             </a>
@@ -146,7 +149,7 @@
                 <div class="movie-card">
                     <img src="{{ movie.poster_url }}" alt="{{ movie.title }}" loading="lazy" onerror="this.src='https://placehold.co/300x450/2a2a2a/FFFFFF?text={{ movie.title|urlencode }}'">
                     <div class="mt-2">
-                        <h6 class="movie-card-title text-truncate">{{ movie.title }}</h6>
+                        <h6 class="movie-card-title text-truncate text-white">{{ movie.title }}</h6>
                     </div>
                 </div>
             </a>

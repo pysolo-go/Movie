@@ -1,4 +1,4 @@
-<a class="btn btn-outline-secondary rounded-pill px-4" href="/movie/1/" target="_blank">打开详情页</a><a class="btn btn-outline-secondary rounded-pill px-4" href="/movie/1/" target="_blank">打开详情页</a>movieId,title,genres
+movieId,title,genres
 1,Toy Story (1995),Adventure|Animation|Children|Comedy|Fantasy
 2,Jumanji (1995),Adventure|Children|Fantasy
 3,Grumpier Old Men (1995),Comedy|Romance

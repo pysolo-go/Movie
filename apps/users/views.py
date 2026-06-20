@@ -24,11 +24,13 @@ from django.core.mail import EmailMessage
 def add_to_watchlist(request, movie_id):
     try:
         # Check if already in watchlist
-        if Watchlist.objects.filter(user=request.user, movie_id=movie_id).exists():
-            return JsonResponse({'status': 'error', 'message': '该电影已在片单中'})
+        watchlist_item = Watchlist.objects.filter(user=request.user, movie_id=movie_id).first()
+        if watchlist_item:
+            watchlist_item.delete()
+            return JsonResponse({'status': 'success', 'action': 'removed', 'message': '已取消收藏'})
         
         Watchlist.objects.create(user=request.user, movie_id=movie_id)
-        return JsonResponse({'status': 'success', 'message': '已加入片单'})
+        return JsonResponse({'status': 'success', 'action': 'added', 'message': '已加入收藏'})
     except Exception as e:
         return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
 
@@ -150,6 +152,12 @@ def interest_selection(request):
             user = request.user
             user.preferences = selected_genres
             user.save()
+            
+            # 清除旧的推荐缓存
+            from django.core.cache import cache
+            cache_key = f'svd_rec_user_{user.id}'
+            cache.delete(cache_key)
+            
             messages.success(request, "兴趣设置成功，已为您定制推荐内容！")
             return redirect('index')
         else:
@@ -183,25 +191,14 @@ class RegisterView(CreateView):
 
     def form_valid(self, form):
         user = form.save(commit=False)
-        user.is_active = False # Deactivate account until email confirmation
+        user.is_active = True # Bypass email verification, directly active
         user.save()
         
-        # Send verification email
-        current_site = get_current_site(self.request)
-        mail_subject = '激活您的 MovieRec 账号'
-        message = render_to_string('users/acc_active_email.html', {
-            'user': user,
-            'domain': current_site.domain,
-            'uid': urlsafe_base64_encode(force_bytes(user.pk)),
-            'token': default_token_generator.make_token(user),
-        })
-        to_email = form.cleaned_data.get('email')
-        email = EmailMessage(
-            mail_subject, message, to=[to_email]
-        )
-        email.send()
+        # Directly log the user in
+        login(self.request, user)
+        messages.success(self.request, '注册成功！欢迎来到 MovieRec！')
         
-        return render(self.request, 'users/email_verification_sent.html')
+        return redirect(self.success_url)
 
 def activate(request, uidb64, token):
     User = get_user_model()

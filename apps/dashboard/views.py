@@ -15,25 +15,18 @@ from django.contrib.admin.views.decorators import staff_member_required
 @staff_member_required
 def train_model(request):
     """
-    模拟模型训练接口
+    触发模型训练的 Celery 异步任务
     """
     if request.method == 'POST':
         try:
-            # 模拟训练过程
-            time.sleep(2) # 模拟耗时
-            
-            # 模拟生成的指标
-            new_rmse = round(random.uniform(0.8, 0.95), 4)
-            new_mae = round(random.uniform(0.6, 0.75), 4)
+            from .tasks import train_svd_model_task
+            # Trigger celery task
+            task = train_svd_model_task.delay()
             
             return JsonResponse({
                 'status': 'success',
-                'message': '模型训练完成',
-                'metrics': {
-                    'rmse': new_rmse,
-                    'mae': new_mae,
-                    'last_trained': time.strftime('%Y-%m-%d %H:%M:%S')
-                }
+                'message': '模型训练任务已提交',
+                'task_id': task.id
             })
         except Exception as e:
             return JsonResponse({'status': 'error', 'message': str(e)}, status=500)
@@ -56,27 +49,31 @@ def dashboard_view(request):
          avg_rating = Movie.objects.aggregate(Avg('avg_rating'))['avg_rating__avg'] or 0
 
     # 2. 电影类型分布 (Pie Chart)
-    # 由于 genres 是字符串 "Action / Sci-Fi"，需要处理
-    # 这里简单统计包含某类型的电影数量 (Top 8)
-    # 注意：新的爬虫脚本 genres 字段格式为 "Action / Adventure" (带空格)
-    # 更正：TMDB 中文接口返回的 Genres 是中文！如 "动作 / 冒险"
+    # 由于 genres 是字符串 "Action / Sci-Fi" 或者是 "Action|Sci-Fi"
+    # 需要兼容 MovieLens (英文) 和 TMDB (中文) 的类型格式
     all_genres = [
-        '动作', '冒险', '动画', '喜剧', '犯罪', 
-        '纪录片', '剧情', '奇幻', '恐怖', '科幻', '惊悚', '爱情'
+        ('动作', ['动作', 'Action']),
+        ('冒险', ['冒险', 'Adventure']),
+        ('动画', ['动画', 'Animation']),
+        ('喜剧', ['喜剧', 'Comedy']),
+        ('犯罪', ['犯罪', 'Crime']),
+        ('纪录片', ['纪录片', 'Documentary']),
+        ('剧情', ['剧情', 'Drama']),
+        ('奇幻', ['奇幻', 'Fantasy']),
+        ('恐怖', ['恐怖', 'Horror']),
+        ('科幻', ['科幻', 'Sci-Fi', 'Science Fiction']),
+        ('惊悚', ['惊悚', 'Thriller']),
+        ('爱情', ['爱情', 'Romance'])
     ]
-    # 类型中文映射 (这里 key 就是中文了)
-    genre_map = {
-        '动作': '动作', '冒险': '冒险', '动画': '动画', 
-        '喜剧': '喜剧', '犯罪': '犯罪', '纪录片': '纪录片', 
-        '剧情': '剧情', '奇幻': '奇幻', '恐怖': '恐怖', 
-        '科幻': '科幻', '惊悚': '惊悚', '爱情': '爱情'
-    }
     
     genre_data = []
-    for genre in all_genres:
-        # 使用 icontains 忽略大小写
-        count = Movie.objects.filter(genres__icontains=genre).count()
-        genre_data.append({'name': genre, 'value': count})
+    from django.db.models import Q
+    for label, keywords in all_genres:
+        q_obj = Q()
+        for kw in keywords:
+            q_obj |= Q(genres__icontains=kw)
+        count = Movie.objects.filter(q_obj).count()
+        genre_data.append({'name': label, 'value': count})
     
     # Sort by count desc
     genre_data.sort(key=lambda x: x['value'], reverse=True)
@@ -98,14 +95,15 @@ def dashboard_view(request):
     rating_distribution.append(Movie.objects.filter(avg_rating__gte=4, avg_rating__lte=5).count())
 
     # 4. 词云数据 (Word Cloud) - 提取 Top Keywords
-    # 假设 keywords 存储的是列表 ["kw1", "kw2"]
-    # 统计所有电影的关键词频率
+    # MovieLens 数据可能没有 keywords，我们用 genres 替代生成词云
     keyword_counter = {}
-    # 为了性能，只取前 200 部热门电影
-    for m in Movie.objects.all().order_by('-avg_rating')[:200]:
-        if m.keywords:
-            for k in m.keywords:
-                keyword_counter[k] = keyword_counter.get(k, 0) + 1
+    for m in Movie.objects.all().order_by('-avg_rating')[:500]:
+        if m.genres:
+            genres_list = m.genres.replace('|', ' / ').split(' / ')
+            for g in genres_list:
+                g = g.strip()
+                if g:
+                    keyword_counter[g] = keyword_counter.get(g, 0) + 1
     
     # 转换为 ECharts 格式
     wordcloud_data = [{'name': k, 'value': v} for k, v in keyword_counter.items()]

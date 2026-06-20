@@ -8,9 +8,18 @@ __pycache__/
 .mypy_cache/
 .idea/
 .vscode/
+# Environment variables (NEVER commit these!)
 .env
 .env.*
 !.env.example
+*.env.bak
+
+# API Keys and Secrets (NEVER commit these!)
+*.key
+*.pem
+*.crt
+credentials.json
+secrets.json
 venv/
 .venv/
 env/
@@ -18,8 +27,18 @@ env/
 # Django / local runtime artifacts
 db.sqlite3
 *.log
+*.log.*
+system.log
 media/
 staticfiles/
+
+# Large files and backups (exclude from git)
+backup.sql
+*.sql.bak
+*论文*.doc
+*答辩*.doc
+*论文*.docx
+*答辩*.docx
 
 # Model / cache / temp artifacts
 *.pkl
@@ -29,3 +48,5 @@ temp/
 
 # OS generated files
 Thumbs.db
+*.bak
+.DS_Store

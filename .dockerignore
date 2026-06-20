@@ -1,0 +1,17 @@
+.git
+.gitignore
+.idea
+.vscode
+.trae
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+db.sqlite3
+media/
+staticfiles/
+mysql_data/
+redis_data/
+es_data/
+system.log

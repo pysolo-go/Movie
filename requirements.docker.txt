@@ -1,0 +1,16 @@
+Django==4.2.7
+PyMySQL==1.1.0
+django-redis>=5.4,<6
+requests>=2.31,<3
+numpy>=1.26,<2
+pandas>=2.2,<3
+scikit-learn>=1.4,<2
+SnowNLP>=0.12.3,<0.13
+Pillow>=10,<11
+cryptography>=42,<45
+celery>=5.3,<6
+channels>=4.0,<5
+channels-redis>=4.1,<5
+daphne>=4.0,<5
+python-dotenv>=1.0,<2
+scikit-surprise>=1.1.4

@@ -1,34 +1,124 @@
-version: '3.8'
-
 services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: movie_web
+    restart: unless-stopped
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-dev-only-change-me}
+      DEBUG: ${DEBUG:-True}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-127.0.0.1,localhost,web}
+      DB_ENGINE: ${DB_ENGINE:-mysql}
+      MYSQL_DATABASE: ${APP_MYSQL_DATABASE}
+      MYSQL_USER: ${APP_MYSQL_USER}
+      MYSQL_PASSWORD: "${APP_MYSQL_PASSWORD}"
+      MYSQL_HOST: ${APP_MYSQL_HOST}
+      MYSQL_PORT: ${APP_MYSQL_PORT}
+      CACHE_BACKEND: ${CACHE_BACKEND:-redis}
+      REDIS_CACHE_URL: ${REDIS_CACHE_URL:-redis://redis:6379/1}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
+      EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.console.EmailBackend}
+      EMAIL_HOST: ${EMAIL_HOST:-smtp.qq.com}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-True}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_API_URL: ${LLM_API_URL:-https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation}
+      LLM_MODEL: ${LLM_MODEL:-qwen-turbo}
+      TMDB_API_KEY: ${TMDB_API_KEY:-}
+    ports:
+      - "${WEB_HOST_PORT:-8001}:8000"
+    volumes:
+      - .:/app
+      - staticfiles_data:/app/staticfiles
+      - ./media:/app/media
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      elasticsearch:
+        condition: service_started
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: movie_celery
+    restart: unless-stopped
+    command: celery -A movie_recommender worker -l info
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-dev-only-change-me}
+      DB_ENGINE: ${DB_ENGINE:-mysql}
+      MYSQL_DATABASE: ${APP_MYSQL_DATABASE}
+      MYSQL_USER: ${APP_MYSQL_USER}
+      MYSQL_PASSWORD: "${APP_MYSQL_PASSWORD}"
+      MYSQL_HOST: ${APP_MYSQL_HOST}
+      MYSQL_PORT: ${APP_MYSQL_PORT}
+      CACHE_BACKEND: ${CACHE_BACKEND:-redis}
+      REDIS_CACHE_URL: ${REDIS_CACHE_URL:-redis://redis:6379/1}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL:-redis://redis:6379/0}
+      CELERY_RESULT_BACKEND: ${CELERY_RESULT_BACKEND:-redis://redis:6379/0}
+    volumes:
+      - .:/app
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+  nginx:
+    image: nginx:1.25-alpine
+    container_name: movie_nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - staticfiles_data:/app/staticfiles:ro
+      - ./media:/app/media:ro
+    depends_on:
+      - web
+
   mysql:
     image: mysql:8.0
     container_name: movie_mysql
-    restart: always
+    restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me}
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-movie_recommender_db}
+      MYSQL_ROOT_PASSWORD: ${APP_MYSQL_ROOT_PASSWORD:-change_me}
+      MYSQL_ALLOW_EMPTY_PASSWORD: ${APP_MYSQL_ALLOW_EMPTY_PASSWORD:-no}
+      MYSQL_DATABASE: ${APP_MYSQL_DATABASE:-movie_recommender_db}
     ports:
       - "3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
     command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p${APP_MYSQL_ROOT_PASSWORD:-change_me} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
 
   redis:
-    image: redis:6.2
+    image: redis:7-alpine
     container_name: movie_redis
-    restart: always
+    restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "${REDIS_HOST_PORT:-6380}:6379"
     volumes:
       - redis_data:/data
 
   elasticsearch:
     image: elasticsearch:7.17.7
     container_name: movie_es
+    restart: unless-stopped
     environment:
-      - discovery.type=single-node
-      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
     ports:
       - "9200:9200"
       - "9300:9300"
@@ -39,3 +129,4 @@ volumes:
   mysql_data:
   redis_data:
   es_data:
+  staticfiles_data:

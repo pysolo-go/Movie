@@ -150,6 +150,17 @@ def chat_api(request):
         def event_stream():
             # [关键] 第一行先发送电影元数据，供前端渲染卡片使用
             yield f"data: {json.dumps({'meta': movie_metadata})}\n\n"
+            
+            # 如果没有配置 API Key，返回友好的提示
+            if not getattr(settings, 'LLM_API_KEY', ''):
+                import time
+                warning_msg = "⚠️ **提示：未配置大模型 API Key**\n\nAI 助手目前处于离线模式。请在项目根目录的 `.env` 文件中配置 `LLM_API_KEY` (如阿里云百炼的通义千问 Key)，然后重启项目即可体验真实的 AI 推荐功能！🎬\n\n*(当前仅展示本地数据库影片元数据)*"
+                for char in warning_msg:
+                    yield f"data: {json.dumps({'content': char})}\n\n"
+                    time.sleep(0.01)
+                newline_data = json.dumps({'content': '\n'})
+                yield f"data: {newline_data}\n\n"
+                return
 
             # 模拟数据 (Mock) 开关 (已关闭)
             USE_MOCK = False

@@ -26,6 +26,10 @@ TMDB_BASE_URL = "https://api.themoviedb.org/3"
 IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500"
 
 def download_and_extract():
+    if os.path.exists(os.path.join(DOWNLOAD_DIR, "ml-latest-small", "movies.csv")):
+        print("Local data already exists, skipping download.")
+        return
+        
     if not os.path.exists(DOWNLOAD_DIR):
         os.makedirs(DOWNLOAD_DIR)
     
@@ -116,13 +120,14 @@ def import_movies():
         
         # 如果没有海报，尝试获取
         if not movie.poster_url:
-            poster_url, overview = fetch_tmdb_info(tmdb_id)
-            if poster_url:
-                movie.poster_url = poster_url
-                movie.overview = overview
-                movie.save()
-                print(f"Updated metadata for: {title}")
-            time.sleep(0.2)
+            if TMDB_API_KEY:
+                poster_url, overview = fetch_tmdb_info(tmdb_id)
+                if poster_url:
+                    movie.poster_url = poster_url
+                    movie.overview = overview
+                    movie.save()
+                    # print(f"Updated metadata for: {title}")
+                time.sleep(0.2)
         
         count += 1
         if count % 100 == 0:
@@ -155,8 +160,7 @@ def import_ratings():
         ratings_to_create.append(Rating(
             user_id=row['userId'],
             movie_id=row['movieId'],
-            score=row['rating'],
-            timestamp=datetime.fromtimestamp(row['timestamp'])
+            score=row['rating']
         ))
         
     Rating.objects.bulk_create(ratings_to_create, batch_size=1000, ignore_conflicts=True)

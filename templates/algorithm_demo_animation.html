@@ -14,6 +14,7 @@
     </div>
 
     <div class="algo-main">
+      <!-- 流程图动画区 -->
     <section class="algo-card algo-flow">
       <div class="algo-card-head">
         <div class="algo-card-title">流程演示动画</div>
@@ -68,7 +69,7 @@
     <section class="algo-card algo-algo">
       <div class="algo-card-head">
         <div class="algo-card-title">算法演示数据</div>
-        <div class="algo-pill" id="topnPill">Top‑6</div>
+        <div class="algo-pill" id="topnPill">Top‑12</div>
       </div>
       <div class="algo-topn algo-topn--fill">
         <div class="algo-topn-head">
@@ -101,9 +102,9 @@
     padding: 16px clamp(24px, 6vw, 96px) 16px 24px;
     display: flex;
     flex-direction: column;
-    gap: 14px;
     max-width: 1400px;
     margin: 0 auto;
+    pointer-events: auto;
   }
   .algo-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
   .algo-title { color: #fff; font-weight: 900; letter-spacing: 0.2px; font-size: 1.45rem; line-height: 1.1; }
@@ -113,8 +114,9 @@
     min-height: 0;
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 14px;
-    align-items: stretch;
+    gap: 24px;
+    margin-top: 24px;
+    pointer-events: auto;
   }
 
   .algo-card {
@@ -134,20 +136,20 @@
     position: absolute;
     inset: -1px;
     border-radius: 20px;
-    pointer-events: none;
     background: radial-gradient(900px 220px at 18% 0%, rgba(229,9,20,0.10), rgba(0,0,0,0) 55%),
                 radial-gradient(900px 260px at 95% 35%, rgba(13,110,253,0.08), rgba(0,0,0,0) 55%);
     opacity: 0.9;
+    pointer-events: none;
   }
   .algo-card::after {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: 20px;
-    pointer-events: none;
     background: repeating-linear-gradient(90deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 1px, rgba(255,255,255,0) 1px, rgba(255,255,255,0) 10px);
     opacity: 0.05;
     transform: translateZ(0);
+    pointer-events: none;
   }
   .algo-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
   .algo-card-title { color: rgba(255,255,255,0.95); font-weight: 900; font-size: 1.05rem; }
@@ -178,7 +180,6 @@
     content: "";
     position: absolute;
     inset: -40% 0;
-    pointer-events: none;
     background: linear-gradient(180deg, rgba(229,9,20,0), rgba(229,9,20,0.12), rgba(229,9,20,0));
     opacity: 0;
     z-index: 1;
@@ -187,7 +188,6 @@
     content: "";
     position: absolute;
     inset: 0;
-    pointer-events: none;
     background: radial-gradient(900px 280px at 35% 0%, rgba(255,255,255,0.06), rgba(0,0,0,0) 55%),
                 radial-gradient(700px 240px at 90% 70%, rgba(255,255,255,0.04), rgba(0,0,0,0) 55%);
     opacity: 0.9;
@@ -218,6 +218,16 @@
     border-color: rgba(229,9,20,0.7);
     box-shadow: 0 0 0 2px rgba(229,9,20,0.22), 0 18px 44px rgba(0,0,0,0.35);
     transform: translateY(-1px);
+  }
+  .algo-node::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: 20px;
+    background: radial-gradient(900px 220px at 18% 0%, rgba(229,9,20,0.10), rgba(0,0,0,0) 55%),
+                radial-gradient(900px 260px at 95% 35%, rgba(13,110,253,0.08), rgba(0,0,0,0) 55%);
+    opacity: 0;
+    transition: opacity 220ms ease;
   }
   .algo-node--cold { grid-column: 1; grid-row: 1; }
   .algo-node--cand { grid-column: 2; grid-row: 1; }
@@ -284,7 +294,12 @@
   .algo-topn--fill { flex: 1; min-height: 0; }
   .algo-topn-head { color: rgba(255,255,255,0.90); font-weight: 900; font-size: 0.88rem; margin-bottom: 8px; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .algo-topn-context { color: rgba(255,255,255,0.55); font-weight: 800; font-size: 0.76rem; white-space: nowrap; }
-  .algo-topn-list { display: flex; flex-direction: column; gap: 6px; overflow: hidden; min-height: 0; }
+  .algo-topn-list { display: flex; flex-direction: column; gap: 6px; overflow-y: auto; overflow-x: hidden; min-height: 0; padding-right: 4px; pointer-events: auto; }
+  /* Custom scrollbar for topn list */
+  .algo-topn-list::-webkit-scrollbar { width: 6px; }
+  .algo-topn-list::-webkit-scrollbar-track { background: rgba(255,255,255,0.02); border-radius: 4px; }
+  .algo-topn-list::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.3); border-radius: 4px; }
+  .algo-topn-list::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.5); }
   .rank-row {
     display: flex;
     flex-direction: column;
@@ -317,9 +332,15 @@
   .rank-badge.gray { border-color: rgba(255,255,255,0.22); color: rgba(255,255,255,0.78); }
   .rank-score { min-width: 76px; text-align: right; color: rgba(255,255,255,0.86); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; font-weight: 900; white-space: nowrap; overflow: visible; font-size: 0.88rem; }
   .rank-bar { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.06); overflow: hidden; margin-top: 0; }
-  .rank-bar > div { height: 100%; width: 0%; border-radius: 999px; transition: width 240ms ease; background: linear-gradient(90deg, rgba(229,9,20,0.92), rgba(229,9,20,0.25)); }
+  .rank-bar > div { height: 100%; width: 0%; border-radius: 999px; transition: width 240ms ease; background: linear-gradient(90deg, rgba(13,110,253,0.92), rgba(13,110,253,0.25)); }
   .rank-row.svd .rank-bar > div { background: linear-gradient(90deg, rgba(25,135,84,0.95), rgba(25,135,84,0.25)); }
-  .rank-row.fusion .rank-bar > div { background: linear-gradient(90deg, rgba(13,110,253,0.92), rgba(13,110,253,0.25)); }
+  .rank-row.fusion .rank-bar > div { background: linear-gradient(90deg, rgba(255,255,255,0.6), rgba(255,255,255,0.15)); }
+  .rank-row.bar-blue .rank-bar > div { background: linear-gradient(90deg, rgba(13,110,253,0.92), rgba(13,110,253,0.25)) !important; }
+  .rank-row.bar-green .rank-bar > div { background: linear-gradient(90deg, rgba(25,135,84,0.95), rgba(25,135,84,0.25)) !important; }
+  .rank-row.bar-gray .rank-bar > div { background: linear-gradient(90deg, rgba(255,255,255,0.6), rgba(255,255,255,0.15)) !important; }
+  .rank-row.fusion .rank-badge.blue { border-color: rgba(13,110,253,0.55); color: rgba(13,110,253,0.95); }
+  .rank-row.fusion .rank-badge.green { border-color: rgba(25,135,84,0.55); color: rgba(25,135,84,0.95); }
+  .rank-row.fusion .rank-badge.gray { border-color: rgba(255,255,255,0.22); color: rgba(255,255,255,0.78); }
 
   @media (max-width: 991px) {
     html, body { height: auto; overflow: auto; }
@@ -354,7 +375,7 @@
     const topnContext = document.getElementById('topnContext')
     const topnPill = document.getElementById('topnPill')
 
-    let topN = 6
+    let topN = 12
     const nodes = {
       cold: stage.querySelector('[data-step="cold"]'),
       candidates: stage.querySelector('[data-step="candidates"]'),
@@ -505,8 +526,9 @@
           row.appendChild(bar)
           topnDom.set(id, row)
         }
-        row.classList.remove('content', 'svd', 'fusion')
+        row.classList.remove('content', 'svd', 'fusion', 'bar-blue', 'bar-green', 'bar-gray')
         if (type) row.classList.add(type)
+        if (it.barColorOverride) row.classList.add(`bar-${it.barColorOverride}`)
         row.querySelector('.rank-title').textContent = it.title
         row.querySelector('.rank-sub').textContent = it.sub || ''
         const badges = row.querySelectorAll('.rank-badge')
@@ -605,7 +627,7 @@
           scoreText: fmt(x.sim, 3),
           score01: x.sim,
           algoLabel: '算法：内容相似',
-          algoColor: 'red',
+          algoColor: 'blue',
         })), 'content')
         await sleep(240, t)
       }
@@ -702,6 +724,12 @@
         { id: 'm6', title: '深海奇旅', score: 0.61 },
         { id: 'm2', title: '风暴边界', score: 0.59 },
         { id: 'm5', title: '霓虹追凶', score: 0.57 },
+        { id: 'h1', title: '星际穿越重映版', score: 0.55 },
+        { id: 'h2', title: '疯狂动物城', score: 0.52 },
+        { id: 'h3', title: '泰坦尼克号', score: 0.50 },
+        { id: 'h4', title: '盗梦空间', score: 0.48 },
+        { id: 'h5', title: '阿凡达', score: 0.45 },
+        { id: 'h6', title: '黑客帝国', score: 0.42 },
       ]
 
       const final = []
@@ -713,21 +741,25 @@
           seen.add(it.id)
           final.push({ ...it, src })
         }
-        setTopN(final.map((x, i) => ({
-          id: x.id,
-          title: `${i + 1}. ${x.title}`,
-          sub: `来源：${x.src}`,
-          scoreText: x.src,
-          score01: clamp((topN - i) / topN, 0, 1),
-          algoLabel: `来源：${x.src}`,
-          algoColor: x.src === 'Boost' ? 'red' : x.src === 'SVD++' ? 'green' : 'gray',
-        })), 'fusion')
+        setTopN(final.map((x, i) => {
+          let barColorClass = x.src === 'Boost' ? 'blue' : x.src === 'SVD++' ? 'green' : 'gray';
+          return {
+            id: x.id,
+            title: `${i + 1}. ${x.title}`,
+            sub: `来源：${x.src}`,
+            scoreText: x.src,
+            score01: clamp((topN - i) / topN, 0, 1),
+            algoLabel: `来源：${x.src}`,
+            algoColor: barColorClass,
+            barColorOverride: barColorClass // Custom property to change bar color dynamically
+          };
+        }), 'fusion')
         highlightCode(idx)
         await sleep(220, t)
       }
 
-      for (const it of boost.map(x => ({ id: x.id, title: x.title }))) await pushItem('Boost', 1, it)
-      for (const it of svd.map(x => ({ id: x.id, title: x.title }))) await pushItem('SVD++', 2, it)
+      for (const it of boost.slice(0, 8).map(x => ({ id: x.id, title: x.title }))) await pushItem('Boost', 1, it)
+      for (const it of svd.slice(0, 4).map(x => ({ id: x.id, title: x.title }))) await pushItem('SVD++', 2, it)
       for (const it of hot) await pushItem('热门', 3, it)
 
       return { final }

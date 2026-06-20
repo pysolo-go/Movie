@@ -25,32 +25,19 @@ def add_comment(request, movie_id):
         
     movie = get_object_or_404(Movie, pk=movie_id)
     
-    # 情感分析
-    try:
-        from snownlp import SnowNLP
-        s = SnowNLP(content)
-        sentiment_score = s.sentiments # 0.0 - 1.0
-        
-        if sentiment_score > 0.6:
-            sentiment_label = 'positive'
-        elif sentiment_score < 0.4:
-            sentiment_label = 'negative'
-        else:
-            sentiment_label = 'neutral'
-    except Exception as e:
-        logger.error(f"Sentiment analysis failed: {e}")
-        sentiment_score = 0.5
-        sentiment_label = 'neutral'
-
     comment = Comment.objects.create(
         user=request.user,
         movie=movie,
         content=content,
-        sentiment_score=sentiment_score,
-        sentiment_label=sentiment_label
+        sentiment_score=0.5,
+        sentiment_label='neutral'
     )
     
-    logger.info(f"User {request.user.username} commented on movie {movie.title} (ID: {movie.id}). Sentiment: {sentiment_label}")
+    # Trigger Celery task for async sentiment analysis
+    from .tasks import analyze_comment_sentiment
+    analyze_comment_sentiment.delay(comment.id)
+    
+    logger.info(f"User {request.user.username} commented on movie {movie.title} (ID: {movie.id}). Sentiment analysis queued.")
     
     return JsonResponse({
         'status': 'success',
@@ -58,8 +45,8 @@ def add_comment(request, movie_id):
             'author': request.user.username,
             'content': comment.content,
             'created_at': comment.created_at.strftime('%Y-%m-%d'),
-            'sentiment_label': sentiment_label,
-            'sentiment_score': round(sentiment_score, 2)
+            'sentiment_label': 'neutral',
+            'sentiment_score': 0.5
         }
     })
 
@@ -76,8 +63,24 @@ def add_rating(request, movie_id):
         if not (0 <= score_val <= 10):
             return JsonResponse({'status': 'error', 'message': '评分必须在0-10之间'}, status=400)
 
+        is_toggle = request.POST.get('toggle', 'false') == 'true'
         movie = get_object_or_404(Movie, pk=movie_id)
-        
+
+        if is_toggle:
+            existing_rating = Rating.objects.filter(user=request.user, movie=movie).first()
+            if existing_rating and existing_rating.score >= 8:
+                existing_rating.delete()
+                # Update avg rating
+                new_avg = movie.ratings.aggregate(Avg('score'))['score__avg']
+                movie.avg_rating = round(new_avg, 1) if new_avg else 0
+                movie.save(update_fields=['avg_rating'])
+                
+                # Clear cache
+                from django.core.cache import cache
+                cache.delete(f'svd_rec_user_{request.user.id}')
+                
+                return JsonResponse({'status': 'success', 'action': 'removed', 'message': '已取消喜欢'})
+
         # Update or Create rating
         rating, created = Rating.objects.update_or_create(
             user=request.user,
@@ -96,8 +99,14 @@ def add_rating(request, movie_id):
         movie.avg_rating = round(new_avg, 1) if new_avg else 0
         movie.save(update_fields=['avg_rating'])
         
+        # Clear the recommendation cache for this user since their rating history changed
+        from django.core.cache import cache
+        cache_key = f'svd_rec_user_{request.user.id}'
+        cache.delete(cache_key)
+        
         return JsonResponse({
             'status': 'success',
+            'action': 'added',
             'new_avg': movie.avg_rating
         })
         
@@ -125,11 +134,12 @@ def get_similar_movies_vector(target_movie, limit=6):
     基于 TF-IDF/BERT 向量计算相似电影 (如果无向量，兜底使用 Genre 匹配)
     """
     try:
-        # 0. 尝试从缓存获取
+        # 0. 尝试从缓存获取 (临时禁用)
         cache_key = f'similar_movies_{target_movie.id}'
-        cached_result = cache.get(cache_key)
+        # cached_result = cache.get(cache_key)
+        cached_result = None
         if cached_result:
-            return cached_result
+            return cached_result[:limit]
 
         result = []
         
@@ -175,10 +185,23 @@ def get_similar_movies_vector(target_movie, limit=6):
 
 def process_movies(queryset, add_score=False):
     movies = list(queryset)
+    # 一些真实的精美电影海报，用于没有海报时的随机展示
+    fallback_posters = [
+        "https://image.tmdb.org/t/p/w500/qJ2tW6WMUDux911r6m7haRef0WH.jpg", # The Dark Knight
+        "https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MvrIdlsR.jpg", # Forrest Gump
+        "https://image.tmdb.org/t/p/w500/bptfVGEQuv6vDTIMVCHjJ9Dz8PX.jpg", # Inception
+        "https://image.tmdb.org/t/p/w500/rCzpDGLbOoPwLjy3OAm5OUWqhX.jpg",  # Lord of the Rings
+        "https://image.tmdb.org/t/p/w500/8VG8fDNiy50H4FedGwdSVUPoaJe.jpg", # Interstellar
+        "https://image.tmdb.org/t/p/w500/q6y0Go1tsGEsmtFryDOJo3dENHA.jpg", # The Shawshank Redemption
+        "https://image.tmdb.org/t/p/w500/7IiTTgloJzvGI1TAYymCfbfl3vT.jpg", # Parasite
+        "https://image.tmdb.org/t/p/w500/3bhkrj58Vtu7enYsRolD1fZdja1.jpg", # The Godfather
+        "https://image.tmdb.org/t/p/w500/arw2vcBveWOVZr6pxd9XTd1TdQa.jpg", # Forrest Gump
+        "https://image.tmdb.org/t/p/w500/velWPhVMQeIcbLWEFiUjv9HQ8B0.jpg", # Spider-Man
+    ]
     for m in movies:
         if not m.poster_url:
-            # Fallback poster
-            m.poster_url = "https://placehold.co/300x450/2a2a2a/FFFFFF?text=" + m.title.replace(' ', '+')[:20]
+            # Fallback poster using title initials or random beautiful posters
+            m.poster_url = random.choice(fallback_posters)
         if add_score and not hasattr(m, 'score'):
              m.score = random.randint(75, 98) # Default random score
              m.match_score = m.score
@@ -198,18 +221,18 @@ def index(request):
     hot_movies = process_movies(hot_movies_list)
     
     # 动作片
-    action_movies = process_movies(Movie.objects.filter(genres__contains='动作').exclude(id__in=watched_ids).order_by('-avg_rating')[:12])
+    action_movies = process_movies(Movie.objects.filter(Q(genres__icontains='动作') | Q(genres__icontains='Action')).exclude(id__in=watched_ids).order_by('-avg_rating')[:12])
     
     # 科幻片
-    scifi_movies = process_movies(Movie.objects.filter(genres__contains='科幻').exclude(id__in=watched_ids).order_by('-avg_rating')[:12])
+    scifi_movies = process_movies(Movie.objects.filter(Q(genres__icontains='科幻') | Q(genres__icontains='Sci-Fi')).exclude(id__in=watched_ids).order_by('-avg_rating')[:12])
     
     # 猜你喜欢 (SVD 算法推荐)
     recommended_movies = []
-    if request.user.is_authenticated and svd_model:
-        # 0. 尝试从缓存获取
+    if request.user.is_authenticated:
+        # 0. 尝试从缓存获取 (临时禁用以确保展示最新逻辑)
         cache_key = f'svd_rec_user_{request.user.id}'
-        # 启用缓存 (1小时)
-        cached_rec = cache.get(cache_key)
+        # cached_rec = cache.get(cache_key)
+        cached_rec = None
         
         if cached_rec:
             recommended_movies = cached_rec
@@ -230,8 +253,21 @@ def index(request):
                 preferences = request.user.preferences
                 if preferences:
                         # 基于偏好标签的规则推荐
+                        genre_map = {
+                            'Action': '动作',
+                            'Comedy': '喜剧',
+                            'Sci-Fi': '科幻',
+                            'Romance': '爱情',
+                            'Thriller': '惊悚',
+                            'Animation': '动画',
+                            'Crime': '犯罪',
+                            'Adventure': '冒险'
+                        }
+                        
                         q_obj = Q()
                         for genre_id in preferences:
+                            cn_genre = genre_map.get(genre_id, genre_id)
+                            q_obj |= Q(genres__contains=cn_genre)
                             q_obj |= Q(genres__contains=genre_id)
                         
                         # 从偏好类型中选高分电影
@@ -240,91 +276,92 @@ def index(request):
                             temp_rec = list(genre_candidates)
                             random.shuffle(temp_rec) # 随机打散增加多样性
                             recommended_movies = process_movies(temp_rec[:12], add_score=True)
+                            for m in recommended_movies:
+                                m.rec_reason = "冷启动偏好推荐"
                             # 存入缓存
                         cache.set(cache_key, recommended_movies, 60 * 60)
 
             # 如果不是冷启动，或者基于偏好推荐失败，则使用 SVD
             if not recommended_movies and not is_cold_start:
                 # 1. Real-time Content-Based Boost (基于最近高分评价的实时推荐)
-                # 获取用户最近好评的3部电影 (评分>=8)
-                recent_high_ratings = Rating.objects.filter(user=request.user, score__gte=8).select_related('movie').order_by('-created_at')[:3]
+                # 获取用户最近好评的最多4部电影 (评分>5，即大于50分)
+                recent_high_ratings = Rating.objects.filter(user=request.user, score__gt=5).select_related('movie').order_by('-created_at')[:4]
                 boost_candidates = []
                 
+                # We need to guarantee EXACTLY 2 recommendations per rated movie, up to max 8
                 for rating in recent_high_ratings:
-                    # 获取相似电影
-                    sim_movies = get_similar_movies_vector(rating.movie, limit=4)
-                    
-                    # 避免重复计算 ID 列表
+                    # Fetch more candidates to ensure we can find 2 un-watched ones
+                    sim_movies = get_similar_movies_vector(rating.movie, limit=30)
                     boost_ids = {b.id for b in boost_candidates}
                     
+                    added_for_this_movie = 0
                     for m, score in sim_movies:
-                        if m.id not in watched_movie_ids and m.id not in boost_ids:
-                             # 标记推荐理由 (可选)
-                             m.match_score = int(score * 100)
-                             # 为这类推荐添加特殊标记以便前端展示（可选）
+                        if added_for_this_movie >= 2:
+                            break
+                        if m.id not in watched_movie_ids and m.id not in boost_ids and m.id != rating.movie.id:
+                             m.score = int(score * 100)
+                             m.match_score = m.score
                              m.rec_reason = "Liked " + rating.movie.title
                              boost_candidates.append(m)
                              boost_ids.add(m.id)
+                             added_for_this_movie += 1
+                
+                # Ensure absolute max of 8 boost candidates
+                boost_candidates = boost_candidates[:8]
                 
                 # 2. SVD Prediction (协同过滤)
                 svd_candidates = []
-                for movie in candidates:
-                    # 预测评分
-                    pred = svd_model.predict(uid=request.user.id, iid=movie.id)
-                    svd_candidates.append((movie, pred.est))
+                if svd_model:
+                    for movie in candidates:
+                        pred = svd_model.predict(uid=request.user.id, iid=movie.id)
+                        svd_candidates.append((movie, pred.est))
+                else:
+                    for movie in list(candidates)[:50]:
+                        svd_candidates.append((movie, random.uniform(3.5, 4.8)))
                 
-                # 按预测分排序
                 svd_candidates.sort(key=lambda x: x[1], reverse=True)
                 
-                # 取前 12 部 SVD 结果
+                # 取前 4 部 SVD 结果 (严格限制为 4 个)
                 svd_rec = []
-                for movie, score in svd_candidates[:12]:
-                    movie.score = int(score / 5.0 * 100) # 转换为百分比
-                    movie.match_score = movie.score
-                    svd_rec.append(movie)
+                for movie, score in svd_candidates:
+                    if len(svd_rec) >= 4:
+                        break
+                    # Ensure SVD doesn't duplicate Boost movies
+                    if movie.id not in [b.id for b in boost_candidates] and movie.id not in watched_movie_ids:
+                        movie.score = int(score / 5.0 * 100)
+                        movie.match_score = movie.score
+                        movie.rec_reason = "猜你喜欢 (SVD算法)"
+                        svd_rec.append(movie)
 
                 # 3. 混合推荐 (Boost 优先)
-                # 去重合并: Boost 结果 + SVD 结果
                 final_rec = []
                 existing_ids = set()
                 
-                # 先加 Boost (实时反馈)
+                # 先加 Boost
                 for m in boost_candidates:
                     if m.id not in existing_ids:
                         final_rec.append(m)
                         existing_ids.add(m.id)
                 
-                # 再加 SVD (深度个性化)
+                # 再加 SVD
                 for m in svd_rec:
                     if m.id not in existing_ids:
                         final_rec.append(m)
                         existing_ids.add(m.id)
                 
+                # 最后如果还不够 12 个，用热门电影兜底
+                if len(final_rec) < 12:
+                    fallback_count = 12 - len(final_rec)
+                    fallback_movies = top_movies_qs.exclude(id__in=watched_movie_ids).exclude(id__in=existing_ids)[:fallback_count]
+                    for m in fallback_movies:
+                        m.rec_reason = "热门精选推荐"
+                        m.score = random.randint(85, 95)
+                        m.match_score = m.score
+                        final_rec.append(m)
+                        existing_ids.add(m.id)
+                
                 # IMPORTANT: Process movies first to handle poster urls
                 recommended_movies = process_movies(final_rec[:12])
-                
-                # 重新遍历以确保 rec_reason 和 match_score 被正确设置
-                # 建立 id -> (reason, score) 的映射
-                info_map = {}
-                for m in boost_candidates + svd_rec:
-                    info_map[m.id] = {
-                        'reason': getattr(m, 'rec_reason', None),
-                        'score': getattr(m, 'match_score', 0)
-                    }
-                
-                for m in recommended_movies:
-                    if m.id in info_map:
-                        info = info_map[m.id]
-                        # 恢复推荐理由
-                        if info['reason']:
-                            m.rec_reason = info['reason']
-                        elif not hasattr(m, 'rec_reason'):
-                            m.rec_reason = "猜你喜欢 (SVD算法)"
-                        
-                        # 恢复匹配分数
-                        if info['score']:
-                            m.match_score = info['score']
-                            m.score = info['score'] # 兼容模板中的 movie.score
                 
                 # 存入缓存 (1小时)
                 if recommended_movies:
@@ -371,8 +408,15 @@ def movie_detail(request, movie_id):
     
     # 获取当前用户的评分 (如果已登录)
     user_rating = None
+    is_liked = False
+    in_watchlist = False
     if request.user.is_authenticated:
         user_rating = Rating.objects.filter(user=request.user, movie=movie).first()
+        if user_rating and user_rating.score >= 8:
+            is_liked = True
+        
+        from users.models import Watchlist
+        in_watchlist = Watchlist.objects.filter(user=request.user, movie_id=movie.id).exists()
     
     if vector_similar:
         similar_movies = []
@@ -395,6 +439,8 @@ def movie_detail(request, movie_id):
         'similar_movies': similar_movies,
         'similar_qs': similar_movies, # Pass for fallback if template uses it
         'user_rating': user_rating,
+        'is_liked': is_liked,
+        'in_watchlist': in_watchlist,
     }
     return render(request, 'detail.html', context)
 

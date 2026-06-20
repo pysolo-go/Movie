@@ -1,246 +1,288 @@
-# MovieRec
+# MovieRec - 智能电影推荐系统
 
-一个基于 Django 构建的智能电影推荐系统，集成了电影展示、评分互动、收藏管理、个性化推荐、AI 对话推荐和管理员数据大屏等功能。项目同时覆盖了推荐系统中的冷启动、离线协同过滤、在线内容推荐与 RAG 对话式交互等典型场景，适合作为毕业设计、课程项目或推荐系统 Web 实践案例。
+![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
+![Django](https://img.shields.io/badge/Django-4.2-green.svg)
+![Surprise](https://img.shields.io/badge/ML-SVD%2B%2B-orange.svg)
+![License](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-## 项目简介
+基于混合推荐算法（Content-Based + SVD++协同过滤）的智能电影推荐平台，提供个性化推荐、实时训练监控、AI智能对话等核心功能。
 
-本项目以电影推荐为核心业务，围绕“用户行为采集 -> 推荐计算 -> 结果展示 -> 管理监控”搭建完整闭环。
+## 核心特性
 
-系统支持：
+### 🎯 智能推荐系统
+- **混合推荐策略**：内容相似召回（8席）+ SVD++协同过滤（4席）
+- **冷启动处理**：基于用户偏好的规则推荐
+- **向量相似度**：BERT向量化电影特征，支持语义匹配
 
-- 普通用户注册、登录、邮箱激活、兴趣选择
-- 首页推荐、电影库浏览、最新上映、详情页查看
-- 电影评分、评论、待看片单管理
-- 冷启动推荐、SVD 协同过滤、内容相似推荐
-- AI 聊天式推荐助手
-- 管理员数据大屏与模型训练入口
+### 🤖 AI推荐助手
+- 基于RAG（检索增强生成）架构
+- 支持个性化电影推荐对话
+- 结合用户历史偏好进行智能推荐
 
-## 核心亮点
+### 📊 实时数据监控
+- WebSocket实时推送训练日志
+- 用户行为漏斗分析
+- 电影类型分布可视化
 
-### 1. 混合推荐策略
-
-项目不是单一推荐算法，而是将多个阶段的推荐逻辑组合起来：
-
-- 冷启动阶段：用户注册后选择兴趣标签，系统按偏好类型推荐电影
-- 离线推荐阶段：加载 SVD 模型进行个性化预测
-- 在线推荐阶段：根据用户最近高分电影，实时做内容相似推荐
-- 兜底策略：当用户行为较少时，返回热门高分内容
-
-### 2. AI 对话推荐
-
-系统内置 AI 助手页面，支持用户通过自然语言描述想看的电影类型，例如：
-
-- “推荐几部高分科幻片”
-- “我想看爱情电影”
-- “类似某部电影的作品”
-
-后端会先在数据库中检索相关电影，再将检索结果作为上下文注入大模型，实现简单的 RAG 对话推荐，并在前端渲染电影海报卡片。
-
-### 3. 数据可视化与后台管理
-
-管理员可以访问数据大屏，查看：
-
-- 电影总数、用户总数、评分总量
-- 类型分布
-- 评分分布
-- 关键词词云
-- 系统训练结果与日志信息
-
-## 功能模块
-
-### 用户模块
-
-- 用户注册、登录、邮箱激活
-- 兴趣选择页，用于冷启动推荐
-- 个人中心资料维护
-- 用户画像与观影徽章
-
-### 电影模块
-
-- 首页推荐流
-- 电影库分页浏览
-- 最新上映页面
-- 电影详情页
-- 拼音/关键字搜索
-
-### 交互模块
-
-- 提交评分
-- 发布评论
-- 评论情感分析
-- 加入待看片单
-
-### 推荐模块
-
-- 基于 SVD 的协同过滤推荐
-- 基于 BERT 向量/类型兜底的内容推荐
-- 基于近期高分行为的实时推荐增强
-- 热门电影兜底推荐
-
-### AI 模块
-
-- 独立 AI 聊天页
-- 历史会话记录
-- 流式输出
-- 电影卡片渲染与详情跳转
-
-### 管理模块
-
-- 管理员数据大屏
-- 训练接口
-- 系统监控入口
+### ⚡ 异步任务处理
+- Celery分布式任务队列
+- 模型自动化训练
+- 情感分析异步处理
 
 ## 技术栈
 
-- 后端：Django 4
-- 语言：Python 3
-- 数据库：SQLite（默认） / MySQL（可扩展）
-- 缓存：Redis
-- 推荐算法：SVD、内容相似推荐
-- 数据处理：NumPy、Pickle
-- 前端：Django Templates、HTML、CSS、JavaScript
-- AI 接入：DashScope / Qwen 流式接口
-
-## 推荐逻辑概览
-
-系统当前的推荐流程大致如下：
-
-1. 新用户注册后，先通过兴趣标签完成冷启动推荐
-2. 老用户进入首页后，优先读取 SVD 模型提供的个性化推荐
-3. 用户评分后，系统会结合最近高分电影追加实时内容推荐
-4. 若数据不足，则自动回退到热门高分电影
-5. 当用户进入 AI 助手页面时，后端先从数据库检索候选电影，再交给大模型生成推荐话术
-
-## 页面入口
-
-- `/`：首页
-- `/library/`：电影库
-- `/latest/`：最新上映
-- `/movie/<id>/`：电影详情页
-- `/users/login/`：登录页
-- `/users/profile/`：个人中心
-- `/users/watchlist/`：待看片单
-- `/ai/chat/`：AI 推荐助手
-- `/dashboard/`：管理员数据大屏
-- `/admin/`：Django 后台
-
-## 权限说明
-
-- AI 助手需要登录后访问
-- 数据大屏仅管理员可访问
-- 评分、评论、收藏等交互功能需要登录
-
-## 项目结构
-
-```text
-movie/
-├── apps/
-│   ├── ai_assistant/   # AI 对话推荐模块
-│   ├── dashboard/      # 管理员数据大屏
-│   ├── movies/         # 电影、评分、评论、推荐入口
-│   ├── recommender/    # 推荐相关模型定义
-│   └── users/          # 用户注册、登录、画像、收藏
-├── data/               # MovieLens 原始数据
-├── media/              # 用户上传媒体文件
-├── movie_recommender/  # Django 项目配置
-├── scripts/            # 数据导入、训练、向量生成脚本
-├── static/             # 静态资源
-├── templates/          # 页面模板
-├── db.sqlite3          # 默认开发数据库
-├── manage.py
-└── requirements.txt
-```
+| 层级 | 技术 |
+|------|------|
+| 后端框架 | Django 4.2 + Django Channels |
+| 推荐算法 | Surprise (SVD++) |
+| 异步任务 | Celery + Redis |
+| 实时通信 | WebSocket |
+| 数据库 | MySQL 8.0 |
+| 缓存 | Redis |
+| 前端 | Bootstrap 5 + ECharts |
+| AI模型 | 通义千问 (Qwen Turbo) |
 
 ## 快速开始
 
-### 1. 安装依赖
+### 环境要求
+- Python 3.10+
+- Docker & Docker Compose (推荐)
+- MySQL 8.0 / Redis 7
+
+### 方式一：Docker部署（推荐）
 
 ```bash
-pip install -r requirements.txt
-```
+# 1. 克隆项目
+git clone https://github.com/pysolo-go/movie.git
+cd movie
 
-### 2. 复制环境变量模板
-
-```bash
+# 2. 配置环境变量
 cp .env.example .env
+# 编辑 .env 填入必要的配置（见下方配置说明）
+
+# 3. 启动服务
+docker-compose up -d --build
+
+# 4. 初始化数据库
+docker exec -it movie_web python manage.py migrate
+docker exec -it movie_web python scripts/import_movielens.py
+docker exec -it movie_web python scripts/train_svd.py
 ```
 
-你可以按需修改 `.env` 中的配置。默认情况下：
+访问 http://localhost:8001 查看应用
 
-- 数据库使用 SQLite
-- 缓存使用本地内存缓存
-- 邮件使用控制台输出
-- 未配置 `LLM_API_KEY` 时，AI 对话功能不可用
-- 未配置 `TMDB_API_KEY` 时，数据抓取脚本不可用
-
-### 3. 数据库迁移
+### 方式二：本地开发
 
 ```bash
-python manage.py makemigrations
+# 1. 创建虚拟环境
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+
+# 2. 安装依赖
+pip install -r requirements.txt
+
+# 3. 配置环境变量
+cp .env.example .env
+# 编辑 .env 填入配置
+
+# 4. 初始化数据库
 python manage.py migrate
+python scripts/import_movielens.py  # 导入MovieLens数据集
+
+# 5. 训练推荐模型
+python scripts/train_svd.py
+
+# 6. 启动服务
+python manage.py runserver 8001
 ```
 
-### 4. 创建管理员账号
+## 配置说明
+
+编辑 `.env` 文件：
 
 ```bash
-python manage.py createsuperuser
-```
+# Django配置
+DJANGO_SECRET_KEY=your-secret-key-here
+DEBUG=True
+ALLOWED_HOSTS=127.0.0.1,localhost
 
-### 5. 配置 AI / TMDB 密钥（可选）
+# 数据库配置
+DB_ENGINE=mysql
+APP_MYSQL_DATABASE=movie_recommender_db
+APP_MYSQL_USER=root
+APP_MYSQL_PASSWORD=your-mysql-password
+APP_MYSQL_HOST=localhost
+APP_MYSQL_PORT=3306
 
-如果你希望启用 AI 对话推荐或运行 TMDB 数据抓取脚本，请在 `.env` 中补充：
-
-```bash
-LLM_API_KEY=your_key
-LLM_MODEL=qwen-turbo
+# AI配置（可选，用于AI推荐助手）
+LLM_API_KEY=your-dashscope-api-key
 LLM_API_URL=https://dashscope.aliyuncs.com/api/v1/services/aigc/text-generation/generation
-TMDB_API_KEY=your_tmdb_key
+LLM_MODEL=qwen-turbo
+
+# TMDB配置（可选，用于获取电影元数据）
+TMDB_API_KEY=your-tmdb-api-key
 ```
 
-如果未正确配置密钥：
+### 获取API密钥
 
-- AI 模块将无法正常调用大模型接口
-- TMDB 导入/补全脚本将不会执行
+- **通义千问API**: https://dashscope.console.aliyun.com/
+- **TMDB API**: https://www.themoviedb.org/settings/api
 
-如果你使用 MySQL 或 Redis，也可以在 `.env` 中打开对应配置。
+## 项目结构
 
-### 6. 启动项目
+```
+movie/
+├── apps/
+│   ├── ai_assistant/      # AI对话助手
+│   ├── dashboard/         # 数据监控后台
+│   ├── engine/            # 推荐算法引擎
+│   ├── movies/            # 电影管理
+│   ├── recommender/       # 推荐服务
+│   └── users/             # 用户系统
+├── scripts/               # 数据导入与模型训练脚本
+├── templates/              # 前端模板
+├── docker/                # Docker配置
+├── data/                   # 数据集
+└── movie_recommender/      # Django配置
+```
+
+## 推荐算法详解
+
+### 混合推荐策略
+
+系统采用"蓝标优先、绿标补充"的混合推荐策略：
+
+1. **内容相似召回（Content-Based）**
+   - 基于用户最近好评的电影（评分>5）
+   - 计算电影特征向量相似度
+   - 最多分配8个推荐席位（每部电影2个）
+
+2. **SVD++协同过滤**
+   - 基于隐因子模型的协同过滤
+   - 分析用户-电影评分矩阵
+   - 分配4个推荐席位，打破信息茧房
+
+3. **兜底策略**
+   - 从高分榜补充推荐至12部
+   - 确保推荐结果丰富度
+
+### 模型训练
 
 ```bash
-python manage.py runserver 8000
+# 训练SVD++模型
+python scripts/train_svd.py
+
+# 可选：生成BERT向量特征
+python scripts/generate_bert_vectors.py
 ```
 
-启动后访问：
+## API接口
 
-- 首页：[http://127.0.0.1:8000/](http://127.0.0.1:8000/)
-- AI 助手：[http://127.0.0.1:8000/ai/chat/](http://127.0.0.1:8000/ai/chat/)
-- 数据大屏：[http://127.0.0.1:8000/dashboard/](http://127.0.0.1:8000/dashboard/)
+### 电影接口
+- `GET /` - 首页（包含个性化推荐）
+- `GET /movies/` - 电影列表
+- `GET /movies/<id>/` - 电影详情
+- `POST /movies/<id>/rate/` - 评分
+- `POST /movies/<id>/comment/` - 评论
 
-## 数据来源
+### 用户接口
+- `POST /accounts/register/` - 注册
+- `POST /accounts/login/` - 登录
+- `GET /accounts/profile/` - 个人资料
+- `GET /accounts/watchlist/` - 我的收藏
 
-项目目前主要使用以下数据来源：
+### AI助手
+- `GET /ai/` - AI对话页面
+- `POST /ai/api/chat/` - AI对话接口
 
-- MovieLens：提供电影、用户、评分等基础数据
-- TMDB：补充海报、简介等电影元数据
+### 后台管理
+- `GET /dashboard/` - 数据监控面板
+- `POST /dashboard/train/` - 触发模型训练
 
-## 适用场景
+## Docker服务说明
 
-这个项目适合用于：
+| 服务 | 端口 | 说明 |
+|------|------|------|
+| web | 8001 | Django应用 |
+| nginx | 80 | 反向代理 |
+| mysql | 3306 | 数据库 |
+| redis | 6380 | 缓存 |
+| elasticsearch | 9200 | 搜索引擎 |
+| celery | - | 异步任务 |
 
-- 毕业设计 / 课程设计展示
-- Django Web 开发实践
-- 推荐系统原型搭建
-- AI + 推荐结合的项目演示
+### 常用Docker命令
 
-## 后续可扩展方向
+```bash
+# 查看服务状态
+docker-compose ps
 
-- 将 SQLite 替换为 MySQL / PostgreSQL
-- 引入真正的异步任务队列进行模型训练
-- 完善 Redis 缓存策略
-- 增加更完整的推荐评估指标
-- 支持前后端分离部署
-- 增加 Docker 化部署说明
+# 查看日志
+docker-compose logs -f web
 
-## License
+# 重启服务
+docker-compose restart
 
-本项目仅用于学习、演示与研究用途。
+# 清理数据
+docker-compose down -v
+```
+
+## 开发指南
+
+### 运行测试
+```bash
+python manage.py test
+```
+
+### 代码规范
+```bash
+# 检查代码风格
+flake8 .
+
+# 自动格式化
+black .
+```
+
+### Celery任务
+```bash
+# 本地启动Celery worker
+celery -A movie_recommender worker -l info
+
+# 启动flower监控
+celery -A movie_recommender flower
+```
+
+## 常见问题
+
+### Q: 首次部署推荐结果为空？
+A: 需要先导入数据并训练模型：
+```bash
+python scripts/import_movielens.py
+python scripts/train_svd.py
+```
+
+### Q: AI助手无法使用？
+A: 需要配置 `LLM_API_KEY`，指向通义千问API。
+
+### Q: Docker启动失败？
+A: 确保Docker和Docker Compose已正确安装，检查端口占用情况。
+
+## 贡献指南
+
+欢迎提交Issue和Pull Request！
+
+1. Fork 本仓库
+2. 创建特性分支 (`git checkout -b feature/AmazingFeature`)
+3. 提交更改 (`git commit -m 'Add AmazingFeature'`)
+4. 推送到分支 (`git push origin feature/AmazingFeature`)
+5. 创建Pull Request
+
+## 许可证
+
+本项目基于 MIT 许可证开源，详见 [LICENSE](LICENSE) 文件。
+
+## 致谢
+
+- [MovieLens](https://grouplens.org/datasets/movielens/) - 数据集提供
+- [TMDB](https://www.themoviedb.org/) - 电影元数据
+- [Surprise](https://surpriselib.com/) - 推荐算法库
+- [通义千问](https://tongyi.aliyun.com/) - AI大语言模型

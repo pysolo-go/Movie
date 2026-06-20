@@ -88,12 +88,13 @@
     filter: brightness(0.6);
     mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
     -webkit-mask-image: linear-gradient(to bottom, black 30%, transparent 100%);
+    pointer-events: none;
 }
 
 .movie-detail-container {
     position: relative;
     z-index: 2;
-    padding-top: 150px;
+    padding-top: 150px !important;
 }
 
 .poster-wrapper img {
@@ -207,14 +208,11 @@
     </div>
 </div>
 
-<div class="movie-backdrop" style="background-image: url('{{ movie.poster_url }}');">
-    <div class="backdrop-overlay"></div>
+<div class="movie-backdrop" style="background-image: url('{{ movie.poster_url }}'); pointer-events: none !important;">
+    <div class="backdrop-overlay" style="pointer-events: none !important;"></div>
 </div>
 
-<div class="container py-5 position-relative" style="z-index: 2;">
-    <div class="row">
-
-<div class="container movie-detail-container">
+<div class="container pb-5 position-relative movie-detail-container" style="z-index: 1000; pointer-events: auto;">
     <div class="row">
         <!-- Poster -->
         <div class="col-md-4 col-lg-3 text-center">
@@ -230,7 +228,7 @@
                     <span class="text-muted fs-3">({{ movie.release_year }})</span>
                 </h1>
                 
-                <div class="d-flex flex-wrap align-items-center mb-4 text-light gap-3">
+                <div class="d-flex flex-wrap align-items-center mb-4 text-light gap-3 position-relative" style="z-index: 1050; pointer-events: auto;">
                     <div class="d-flex align-items-center">
                     <div class="position-relative d-inline-flex align-items-center justify-content-center me-2" style="width: 50px; height: 50px; border-radius: 50%; background-color: #0d253f; border: 3px solid #21d07a;">
                         <span class="fw-bold text-white">{{ movie.avg_rating|floatformat:1 }}</span>
@@ -247,20 +245,28 @@
                         style="background-color: #032541;">
                         <span class="text-white me-1">你的</span> <span class="text-info fw-bold text-decoration-underline">感觉如何?</span> <i class="fas fa-info-circle ms-1 text-white-50"></i>
                     </button>
-                </div>
+                    </div>
 
-                <div class="d-flex gap-2">
-                    <button class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="加入片单" style="width: 40px; height: 40px;" 
-                        {% if not user.is_authenticated %}onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"{% endif %}>
+                    <div class="d-flex gap-2 position-relative" style="z-index: 1050; pointer-events: auto;">
+                    <button class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="查看评论" style="width: 40px; height: 40px; position: relative; z-index: 9999; pointer-events: auto;" 
+                        onclick="document.getElementById('comments-app').scrollIntoView({behavior: 'smooth'});">
                         <i class="fas fa-list"></i>
                     </button>
-                    <button class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="喜欢" style="width: 40px; height: 40px;"
-                        {% if not user.is_authenticated %}onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"{% endif %}>
-                        <i class="fas fa-heart"></i>
+                    <button id="like-btn" data-movie-id="{{ movie.id }}" class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="喜欢" style="width: 40px; height: 40px; position: relative; z-index: 9999; pointer-events: auto;"
+                        {% if not user.is_authenticated %}
+                            onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"
+                        {% else %}
+                            onclick="window.handleLike(this)"
+                        {% endif %}>
+                        <i id="like-icon" class="fas fa-heart {% if is_liked %}text-danger{% endif %}"></i>
                     </button>
-                    <button class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="收藏" style="width: 40px; height: 40px;"
-                        {% if not user.is_authenticated %}onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"{% endif %}>
-                        <i class="fas fa-bookmark"></i>
+                    <button id="watchlist-btn" data-movie-id="{{ movie.id }}" class="btn btn-dark rounded-circle" data-bs-toggle="tooltip" title="收藏" style="width: 40px; height: 40px; position: relative; z-index: 9999; pointer-events: auto;"
+                        {% if not user.is_authenticated %}
+                            onclick="window.location.href='{% url 'login' %}?next={{ request.path }}'"
+                        {% else %}
+                            onclick="window.handleWatchlist(this)"
+                        {% endif %}>
+                        <i id="watchlist-icon" class="fas fa-bookmark {% if in_watchlist %}text-success{% endif %}"></i>
                     </button>
                 </div>
 
@@ -293,7 +299,7 @@
 
     <!-- Bottom Section Split -->
     <div class="row mt-5">
-        <!-- Left Column: Cast, Reviews, Recommendations -->
+        <!-- Left Column: Cast, Reviews -->
         <div class="col-md-9 pe-md-5">
             <!-- Cast -->
             <h4 class="mb-4 border-start border-4 border-danger ps-3">演员阵容</h4>
@@ -430,6 +436,124 @@
 
 
 <script>
+// Global functions for buttons to ensure they work regardless of JS execution order
+window.handleWatchlist = function(btn) {
+    console.log("handleWatchlist triggered");
+    const originalHtml = btn.innerHTML;
+    const movieId = btn.dataset.movieId;
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+    fetch(`/users/watchlist/add/${movieId}/`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.status === 'success') {
+            const isAdded = data.action === 'added';
+            btn.innerHTML = isAdded ? '<i class="fas fa-bookmark text-success"></i>' : '<i class="fas fa-bookmark"></i>';
+            
+            const toastContainer = document.createElement('div');
+            toastContainer.style.position = 'fixed';
+            toastContainer.style.top = '20px';
+            toastContainer.style.right = '20px';
+            toastContainer.style.zIndex = '9999';
+            
+            const bgClass = isAdded ? 'bg-success' : 'bg-secondary';
+            const iconClass = isAdded ? 'fa-check-circle' : 'fa-info-circle';
+            const msg = isAdded ? '已加入收藏列表' : '已从收藏列表移除';
+            
+            toastContainer.innerHTML = `
+                <div class="toast show align-items-center text-white ${bgClass} border-0" role="alert">
+                    <div class="d-flex">
+                        <div class="toast-body"><i class="fas ${iconClass} me-2"></i> ${msg}</div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(toastContainer);
+            setTimeout(() => toastContainer.remove(), 3000);
+            btn.disabled = false;
+        } else {
+            alert(data.message);
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        btn.innerHTML = originalHtml;
+        btn.disabled = false;
+    });
+};
+
+window.handleLike = function(btn) {
+    console.log("handleLike triggered");
+    const originalHtml = btn.innerHTML;
+    const movieId = btn.dataset.movieId;
+    
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+
+    const formData = new FormData();
+    formData.append('score', 10);
+    formData.append('mood', 'happy');
+    formData.append('toggle', 'true');
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    fetch(`/movie/${movieId}/rate/`, {
+        method: 'POST',
+        body: formData,
+        headers: {
+            'X-CSRFToken': '{{ csrf_token }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if(data.status === 'success') {
+            const isAdded = data.action === 'added';
+            btn.innerHTML = isAdded ? '<i class="fas fa-heart text-danger"></i>' : '<i class="fas fa-heart"></i>';
+            
+            const toastContainer = document.createElement('div');
+            toastContainer.style.position = 'fixed';
+            toastContainer.style.top = '20px';
+            toastContainer.style.right = '20px';
+            toastContainer.style.zIndex = '9999';
+            
+            const bgClass = isAdded ? 'bg-danger' : 'bg-secondary';
+            const iconClass = isAdded ? 'fa-heart' : 'fa-info-circle';
+            const msg = isAdded ? '标记为喜欢 (将据此推荐相似电影)' : '已取消喜欢';
+
+            toastContainer.innerHTML = `
+                <div class="toast show align-items-center text-white ${bgClass} border-0" role="alert">
+                    <div class="d-flex">
+                        <div class="toast-body"><i class="fas ${iconClass} me-2"></i> ${msg}</div>
+                        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(toastContainer);
+            setTimeout(() => toastContainer.remove(), 3000);
+            btn.disabled = false;
+        } else {
+            alert(data.message);
+            btn.innerHTML = originalHtml;
+            btn.disabled = false;
+        }
+    })
+    .catch(err => {
+        console.error(err);
+        btn.innerHTML = originalHtml;
+        btn.disabled = false;
+    });
+};
+</script>
+
+<script>
 document.addEventListener('DOMContentLoaded', function() {
     // === Range Slider & Mood Logic ===
     const range = document.getElementById('scoreRange');
@@ -556,108 +680,83 @@ document.addEventListener('DOMContentLoaded', function() {
         }
     }
 
+    // Tooltips
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+      return new bootstrap.Tooltip(tooltipTriggerEl)
+    })
+
     // === Comment Logic (Vue.js) ===
-    const { createApp } = Vue;
+    try {
+        const { createApp } = Vue;
 
-    createApp({
-        delimiters: ['[[', ']]'],
-        data() {
-            return {
-                comments: [
-                    {% for comment in movie.comments.all %}
-                    {
-                        author: "{{ comment.user.username }}",
-                        content: `{{ comment.content|escapejs }}`,
-                        created_at: "{{ comment.created_at|date:'Y-m-d' }}",
-                        sentiment_score: {{ comment.sentiment_score|default:0 }},
-                        sentiment_label: "{{ comment.sentiment_label }}"
-                    },
-                    {% endfor %}
-                ],
-                newCommentContent: '',
-                isSubmitting: false,
-                movieId: {{ movie.id }}
-            }
-        },
-        methods: {
-            submitComment() {
-                if (!this.newCommentContent.trim()) {
-                    alert('评论内容不能为空');
-                    return;
+        createApp({
+            delimiters: ['[[', ']]'],
+            data() {
+                return {
+                    comments: [
+                        {% for comment in movie.comments.all %}
+                        {
+                            author: "{{ comment.user.username }}",
+                            content: `{{ comment.content|escapejs }}`,
+                            created_at: "{{ comment.created_at|date:'Y-m-d' }}",
+                            sentiment_score: {{ comment.sentiment_score|default:0 }},
+                            sentiment_label: "{{ comment.sentiment_label }}"
+                        },
+                        {% endfor %}
+                    ],
+                    newCommentContent: '',
+                    isSubmitting: false,
+                    movieId: {{ movie.id }}
                 }
-
-                this.isSubmitting = true;
-                
-                const formData = new FormData();
-                formData.append('content', this.newCommentContent);
-                formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-                
-                fetch(`/movie/${this.movieId}/comment/`, {
-                    method: 'POST',
-                    body: formData
-                })
-                .then(response => response.json())
-                .then(data => {
-                    this.isSubmitting = false;
-                    if (data.status === 'success') {
-                        // Add new comment to top
-                        this.comments.unshift({
-                            author: data.comment.author,
-                            content: data.comment.content,
-                            created_at: data.comment.created_at,
-                            sentiment_score: data.comment.sentiment_score,
-                            sentiment_label: data.comment.sentiment_label
-                        });
-                        this.newCommentContent = '';
-                    } else {
-                        alert(data.message);
+            },
+            methods: {
+                submitComment() {
+                    if (!this.newCommentContent.trim()) {
+                        alert('评论内容不能为空');
+                        return;
                     }
-                })
-                .catch(error => {
-                    console.error('Error:', error);
-                    alert('网络错误，请重试');
-                    this.isSubmitting = false;
-                });
+
+                    this.isSubmitting = true;
+                    
+                    const formData = new FormData();
+                    formData.append('content', this.newCommentContent);
+                    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+                    
+                    fetch(`/movie/${this.movieId}/comment/`, {
+                        method: 'POST',
+                        body: formData
+                    })
+                    .then(response => response.json())
+                    .then(data => {
+                        this.isSubmitting = false;
+                        if (data.status === 'success') {
+                            // Add new comment to top
+                            this.comments.unshift({
+                                author: data.comment.author,
+                                content: data.comment.content,
+                                created_at: data.comment.created_at,
+                                sentiment_score: data.comment.sentiment_score,
+                                sentiment_label: data.comment.sentiment_label
+                            });
+                            this.newCommentContent = '';
+                        } else {
+                            alert(data.message);
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        alert('网络错误，请重试');
+                        this.isSubmitting = false;
+                    });
+                }
             }
-        }
-    }).mount('#comments-app');
-
-    // Watchlist Logic
-    const watchlistBtn = document.getElementById('watchlist-btn');
-    if (watchlistBtn) {
-        watchlistBtn.addEventListener('click', function() {
-            const btn = this;
-            const originalText = btn.innerHTML;
-            const movieId = btn.dataset.movieId;
-            
-            btn.disabled = true;
-            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i> 处理中...';
-
-            fetch(`/users/watchlist/add/${movieId}/`, {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': '{{ csrf_token }}'
-                }
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.status === 'success') {
-                    btn.innerHTML = '<i class="fas fa-check me-2"></i> 已加入片单';
-                    btn.classList.remove('btn-secondary-custom');
-                    btn.classList.add('btn-success');
-                } else {
-                    alert(data.message);
-                    btn.innerHTML = originalText;
-                    btn.disabled = false;
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                btn.innerHTML = originalText;
-                btn.disabled = false;
-            });
-        });
+        }).mount('#comments-app');
+    } catch(e) {
+        console.warn("Vue failed to load or initialize. Comments app will not be interactive.", e);
     }
 });
+
+
 </script>
 {% endblock %}
